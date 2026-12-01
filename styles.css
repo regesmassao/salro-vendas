@@ -57,7 +57,13 @@ main { padding: 14px 14px 96px; max-width: 640px; margin: 0 auto; }
   border-radius: 12px; padding: 10px 12px;
 }
 .kpi-value { font-size: 19px; font-weight: 700; color: var(--paper); }
-.kpi-value.accent { color: var(--copper); }
+/* Número que decide (lucro após anúncios): maior que os demais —
+   hierarquia de dashboard (auditoria UX V4). */
+.kpi-value.hero { font-size: 25px; }
+/* Cor do dinheiro em total/saldo (padrão da Central): negativo
+   vermelho, positivo verde — auditoria UX V2. */
+.kpi-value.mneg { color: #F87171; }
+.kpi-value.mpos { color: #4ADE80; }
 .kpi-label { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 10px; }
@@ -128,7 +134,9 @@ button.grow { flex: 1; }
 .rowsub { font-size: 12.5px; color: var(--muted); margin-top: 1px; }
 .rowmath { font-size: 12.5px; color: var(--cream); margin-top: 3px; }
 .rowside { text-align: right; flex-shrink: 0; }
-.rowvalue { font-weight: 700; font-size: 15px; color: var(--copper); }
+/* Valores de linha na cor padrão: o cobre é só da decisão (botão
+   principal e destaque único por tela) — auditoria UX V3. */
+.rowvalue { font-weight: 700; font-size: 15px; color: var(--paper); }
 .rowactions { text-align: right; margin: -4px 0 8px; }
 button.del {
   border: none; background: none; color: var(--muted);
