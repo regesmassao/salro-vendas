@@ -7,7 +7,7 @@
 <title>Salro Vendas</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="IMG_6787.png" type="image/png">
-<link rel="apple-touch-icon" href="IMG_6787.png">
+<link rel="apple-touch-icon" href="IMG_6788.png">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -26,9 +26,9 @@
         <div class="kpi"><div class="kpi-value" id="kpiTaxas">R$ 0,00</div><div class="kpi-label">taxas das plataformas</div></div>
         <div class="kpi"><div class="kpi-value" id="kpiLiquido">R$ 0,00</div><div class="kpi-label">líquido plataforma</div></div>
         <div class="kpi"><div class="kpi-value" id="kpiReserva">R$ 0,00</div><div class="kpi-label" id="kpiReservaPct">Reserva de imposto</div></div>
-        <div class="kpi"><div class="kpi-value accent" id="kpiLucro">R$ 0,00</div><div class="kpi-label">lucro líquido</div></div>
+        <div class="kpi"><div class="kpi-value" id="kpiLucro">R$ 0,00</div><div class="kpi-label">lucro líquido</div></div>
         <div class="kpi"><div class="kpi-value" id="kpiAds">R$ 0,00</div><div class="kpi-label">gasto em anúncios (R$)</div></div>
-        <div class="kpi"><div class="kpi-value accent" id="kpiLucroApos">R$ 0,00</div><div class="kpi-label">lucro após anúncios</div></div>
+        <div class="kpi"><div class="kpi-value hero" id="kpiLucroApos">R$ 0,00</div><div class="kpi-label">lucro após anúncios</div></div>
       </div>
     </div>
 
@@ -274,7 +274,7 @@
 
     <div class="card">
       <h2>☁️ Nuvem (Google Drive)</h2>
-      <p class="muted">Backup na sua conta Google, pela mesma ponte dos outros apps Salro: um script guarda o backup no Drive e a Salro Central lê dele. O link e a chave ficam salvos só neste aparelho — nunca entram no backup. Enviar tem trava de segurança: se a nuvem tiver mais vendas que este aparelho, o app pede confirmação antes de sobrescrever.</p>
+      <p class="muted">Backup na sua conta Google, pela mesma ponte dos outros apps Salro: um script guarda o backup no Drive e a Salro Central lê dele. O link e a chave ficam salvos só neste aparelho — nunca entram no backup. Enviar tem trava de segurança: se a nuvem tiver mais vendas que este aparelho, o app pede confirmação antes de sobrescrever. Com link e chave salvos, o app também sincroniza sozinho: baixa e junta ao abrir e envia a cada lançamento, sem você precisar tocar nos botões.</p>
       <div class="field">
         <label for="driveUrl">Link do script</label>
         <input id="driveUrl" type="url" placeholder="Cole o link do script (termina em /exec)">
@@ -298,6 +298,8 @@
         <button id="btnExport" class="big grow" type="button">Exportar backup</button>
         <button id="btnImport" class="big grow" type="button">Importar / juntar</button>
       </div>
+      <button id="btnExportExcel" class="big mt" type="button">📊 Exportar Excel (.xlsx)</button>
+      <p class="muted">Planilha gerada aqui no aparelho: vendas com a conta completa, resumo, campanhas, despesas (uma aba por moeda, sem misturar) e saques.</p>
       <div class="field mt">
         <label for="backupFile">Arquivo de backup</label>
         <input id="backupFile" type="file" accept=".json,application/json">

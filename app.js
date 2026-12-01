@@ -17,7 +17,7 @@
 'use strict';
 
 /* ============ Constantes ============ */
-var APP_VERSION = '1.1';
+var APP_VERSION = '1.2';
 var LS_KEY = 'ven-state';
 var DEFAULT_PRODUCT = 'Miniguia — Chegada ao Japão sem perrengue';
 var CHANNELS = { kiwify: 'Kiwify', hotmart: 'Hotmart', eduzz: 'Eduzz' };
@@ -83,6 +83,16 @@ function fmtDateBR(iso) {
   var p = String(iso).split('-');
   if (p.length !== 3) return iso;
   return p[2] + '/' + p[1] + '/' + p[0];
+}
+/* Cor do dinheiro em TOTAL/SALDO (regra dele, 2026-11-28, mesmo
+   padrão da Central): negativo é sempre vermelho ('mneg'); positivo
+   de total/saldo é verde ('mpos'); zero fica na cor padrão. Usado
+   nos KPIs de lucro do painel, que são totais. */
+function moneyClass(cents) {
+  var v = Number(cents) || 0;
+  if (v < 0) return 'mneg';
+  if (v > 0) return 'mpos';
+  return '';
 }
 
 /* ============ Matemática (pura, em centavos) ============ */
@@ -592,6 +602,195 @@ function mergeCloudDownload(existing, incomingRaw) {
 function shouldBlockUpload(localCount, remoteCount) {
   return (Number(remoteCount) || 0) > (Number(localCount) || 0);
 }
+
+/* ============ Exportar Excel (.xlsx) ============
+   Planilha gerada no próprio aparelho, sem biblioteca: ZIP sem
+   compressão (store) + XML das planilhas — mesmo gerador da Salro
+   Central v2.7.0. Regra dele (2026-11-29): moedas NUNCA se misturam
+   na mesma coluna nem no mesmo total. Por isso: vendas, resumo,
+   campanhas (valores já convertidos) e saques são R$; as despesas
+   vão numa planilha POR MOEDA (R$, ¥ e US$ separados). Valores
+   monetários entram como NÚMEROS em reais (centavos ÷ 100); nas
+   planilhas de ¥ o número é o valor em ienes, como o app guarda. */
+var EXCEL_CURRENCY_LABEL = { BRL: 'R$', JPY: '¥', USD: 'US$' };
+function excelSheets(rawState) {
+  var s = sanitizeState(rawState);
+  var cfg = s.config;
+  function n(cents) { return round2((Number(cents) || 0) / 100); }
+  var sheets = [];
+
+  /* Vendas — a conta completa de cada uma, em R$ */
+  var vRows = [['Data', 'Produto', 'Canal', 'Campanha', 'Bruto (R$)', 'Taxa (R$)',
+    'Líquido plataforma (R$)', 'Reserva (R$)', 'Lucro (R$)']];
+  var campNameById = {};
+  s.campanhas.forEach(function (c) { campNameById[c.id] = c.nome; });
+  var sorted = s.vendas.slice().sort(function (a, b) {
+    if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+    return a.id < b.id ? -1 : 1;
+  });
+  sorted.forEach(function (v) {
+    var b = saleBreakdown(v, cfg);
+    vRows.push([v.date, v.product, CHANNELS[v.channel] || v.channel,
+      v.campaignId ? (campNameById[v.campaignId] || '') : '',
+      n(b.gross), n(b.fee), n(b.netPlataforma), n(b.reserva), n(b.lucro)]);
+  });
+  var tv = totals(s.vendas, cfg);
+  if (sorted.length) {
+    vRows.push(['Total', '', '', '', n(tv.gross), n(tv.fee),
+      n(tv.netPlataforma), n(tv.reserva), n(tv.lucro)]);
+  }
+  sheets.push({ name: 'Vendas', rows: vRows });
+
+  /* Resumo — mês atual e total geral (anúncios só no total geral:
+     o gasto das campanhas não é recortado por mês no app) */
+  var mes = todayISO().slice(0, 7);
+  var doMes = s.vendas.filter(function (v) {
+    return String(v.date || '').slice(0, 7) === mes;
+  });
+  var tm = totals(doMes, cfg);
+  var ads = adsTotalsBRL(s.campanhas);
+  sheets.push({ name: 'Resumo', rows: [
+    ['', 'Vendas', 'Bruto (R$)', 'Taxas (R$)', 'Líquido plataforma (R$)',
+      'Reserva (R$)', 'Lucro (R$)', 'Gasto em anúncios (R$)', 'Lucro após anúncios (R$)'],
+    ['Mês atual (' + mes + ')', tm.count, n(tm.gross), n(tm.fee),
+      n(tm.netPlataforma), n(tm.reserva), n(tm.lucro), '', ''],
+    ['Total geral', tv.count, n(tv.gross), n(tv.fee), n(tv.netPlataforma),
+      n(tv.reserva), n(tv.lucro), n(ads), n(tv.lucro - ads)]
+  ] });
+
+  /* Campanhas — gasto só entra convertido para R$ (sem conversão,
+     a célula fica vazia; nunca entra ¥/US$ cru numa coluna de R$) */
+  var cRows = [['Campanha', 'Produto', 'Início', 'Fim', 'Moeda do gasto',
+    'Gasto em R$', 'Vendas atribuídas', 'Receita bruta (R$)', 'CAC (R$)',
+    'ROAS', 'Resultado (R$)']];
+  s.campanhas.forEach(function (c) {
+    var m = campaignMetrics(c, s.vendas, cfg);
+    cRows.push([c.nome, c.produto, c.inicio, c.fim || '', c.moeda,
+      m.gastoBRL != null ? n(m.gastoBRL) : '',
+      m.numVendas, n(m.receitaBruta),
+      m.cac != null ? n(m.cac) : '',
+      m.roas != null ? round2(m.roas) : '',
+      m.resultado != null ? n(m.resultado) : '']);
+  });
+  sheets.push({ name: 'Campanhas', rows: cRows });
+
+  /* Despesas — uma planilha por moeda, com total da própria moeda */
+  CURRENCIES.forEach(function (cur) {
+    var list = s.despesas.filter(function (d) { return d.currency === cur; });
+    if (!list.length) return;
+    var label = EXCEL_CURRENCY_LABEL[cur];
+    var rows = [['Data', 'Descrição', 'Valor (' + label + ')']];
+    var total = 0;
+    list.slice().sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+      return a.id < b.id ? -1 : 1;
+    }).forEach(function (d) {
+      rows.push([d.date, d.desc || '', round2(d.amount)]);
+      total += toCents(d.amount);
+    });
+    rows.push(['Total', '', n(total)]);
+    sheets.push({ name: 'Despesas ' + label, rows: rows });
+  });
+
+  /* Saques — sempre R$ */
+  var sRows = [['Data', 'Valor sacado (R$)', 'Taxa (R$)', 'Recebido (R$)']];
+  s.saques.slice().sort(function (a, b) {
+    if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+    return a.id < b.id ? -1 : 1;
+  }).forEach(function (q) {
+    sRows.push([q.date, round2(q.amount), round2(q.fee),
+      round2(q.amount - q.fee)]);
+  });
+  var tq = saquesTotals(s.saques);
+  if (s.saques.length) {
+    sRows.push(['Total', n(tq.amount), n(tq.fees), n(tq.received)]);
+  }
+  sheets.push({ name: 'Saques', rows: sRows });
+
+  return sheets;
+}
+/* Gerador XLSX mínimo (ZIP store + XML), adaptado da Central. */
+function buildXlsx(sheets) {
+  function escX(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function colRef(i) {
+    var s = '', n = i + 1;
+    while (n > 0) {
+      var r = (n - 1) % 26;
+      s = String.fromCharCode(65 + r) + s;
+      n = Math.floor((n - 1) / 26);
+    }
+    return s;
+  }
+  function sheetXml(rows) {
+    var body = rows.map(function (row, ri) {
+      return '<row r="' + (ri + 1) + '">' + row.map(function (cell, ci) {
+        var ref = colRef(ci) + (ri + 1);
+        if (typeof cell === 'number' && isFinite(cell)) return '<c r="' + ref + '"><v>' + cell + '</v></c>';
+        if (cell === '' || cell == null) return '<c r="' + ref + '"/>';
+        return '<c r="' + ref + '" t="inlineStr"><is><t xml:space="preserve">' + escX(cell) + '</t></is></c>';
+      }).join('') + '</row>';
+    }).join('');
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+      '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' +
+      body + '</sheetData></worksheet>';
+  }
+  var names = sheets.map(function (s, i) { return s.name || ('Planilha ' + (i + 1)); });
+  var files = [
+    { name: '[Content_Types].xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' + names.map(function (n, i) { return '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'; }).join('') + '</Types>' },
+    { name: '_rels/.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
+    { name: 'xl/workbook.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' + names.map(function (n, i) { return '<sheet name="' + escX(n) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>'; }).join('') + '</sheets></workbook>' },
+    { name: 'xl/_rels/workbook.xml.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + names.map(function (n, i) { return '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>'; }).join('') + '</Relationships>' }
+  ];
+  sheets.forEach(function (s, i) {
+    files.push({ name: 'xl/worksheets/sheet' + (i + 1) + '.xml', data: sheetXml(s.rows || []) });
+  });
+  var enc = new TextEncoder();
+  if (!buildXlsx._crc) {
+    var t = [];
+    for (var nn = 0; nn < 256; nn++) {
+      var c = nn;
+      for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      t[nn] = c >>> 0;
+    }
+    buildXlsx._crc = t;
+  }
+  var crcTable = buildXlsx._crc;
+  function crc32(bytes) {
+    var c = 0xFFFFFFFF;
+    for (var i = 0; i < bytes.length; i++) c = crcTable[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+  function u16(v) { return [v & 0xFF, (v >>> 8) & 0xFF]; }
+  function u32(v) { return [v & 0xFF, (v >>> 8) & 0xFF, (v >>> 16) & 0xFF, (v >>> 24) & 0xFF]; }
+  var chunks = [];
+  var central = [];
+  var offset = 0;
+  files.forEach(function (f) {
+    var nameB = enc.encode(f.name);
+    var dataB = enc.encode(f.data);
+    var crc = crc32(dataB);
+    var local = new Uint8Array([].concat(u32(0x04034b50), u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(crc), u32(dataB.length), u32(dataB.length), u16(nameB.length), u16(0)));
+    chunks.push(local, nameB, dataB);
+    central.push({ nameB: nameB, crc: crc, size: dataB.length, offset: offset });
+    offset += local.length + nameB.length + dataB.length;
+  });
+  var cdSize = 0;
+  central.forEach(function (c) {
+    var rec = new Uint8Array([].concat(u32(0x02014b50), u16(20), u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(c.crc), u32(c.size), u32(c.size), u16(c.nameB.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(c.offset)));
+    chunks.push(rec, c.nameB);
+    cdSize += rec.length + c.nameB.length;
+  });
+  chunks.push(new Uint8Array([].concat(u32(0x06054b50), u16(0), u16(0), u16(central.length), u16(central.length), u32(cdSize), u32(offset), u16(0))));
+  var total = 0;
+  chunks.forEach(function (c) { total += c.length; });
+  var out = new Uint8Array(total);
+  var p = 0;
+  chunks.forEach(function (c) { out.set(c, p); p += c.length; });
+  return out;
+}
 var state = sanitizeState(null);
 function loadState() {
   try {
@@ -602,6 +801,10 @@ function loadState() {
 }
 function saveState() {
   try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {}
+  /* Sincronização automática (v1.2): toda gravação agenda a subida.
+     scheduleAutoSync tem as próprias guardas (só agenda depois do
+     sync de abertura e nunca enquanto aplica a nuvem). */
+  scheduleAutoSync();
 }
 
 /* ============ Interface (navegador) ============ */
@@ -633,8 +836,16 @@ function renderHome() {
   $('kpiReservaPct').textContent = 'Reserva de imposto (' + cfg.taxPct + '%)';
   $('kpiReserva').textContent = fmtBRL(t.reserva);
   $('kpiLucro').textContent = fmtBRL(t.lucro);
+  /* Lucro e lucro após anúncios são TOTAIS: seguem a cor do dinheiro
+     (negativo vermelho, positivo verde) — auditoria UX V2. O lucro
+     após anúncios é o número que decide: ganha a classe hero
+     (maior que os demais KPIs) — auditoria UX V4. */
+  $('kpiLucro').className = 'kpi-value' +
+    (moneyClass(t.lucro) ? ' ' + moneyClass(t.lucro) : '');
   $('kpiAds').textContent = fmtBRL(adsBRL);
   $('kpiLucroApos').textContent = fmtBRL(t.lucro - adsBRL);
+  $('kpiLucroApos').className = 'kpi-value hero' +
+    (moneyClass(t.lucro - adsBRL) ? ' ' + moneyClass(t.lucro - adsBRL) : '');
   $('expCount').textContent = t.count === 1
     ? '1 venda registrada' : t.count + ' vendas registradas';
 
@@ -965,13 +1176,23 @@ function bindEvents() {
     var dd = t.getAttribute('data-del-despesa');
     var ds = t.getAttribute('data-del-saque');
     var dc = t.getAttribute('data-del-campanha');
+    /* Apagar é irreversível: pede confirmação antes (auditoria UX
+       V1 — ação destrutiva precisa de fricção). */
     if (dv) {
+      if (!confirm('Apagar esta venda? Não dá para desfazer.')) return;
       state.vendas = state.vendas.filter(function (v) { return v.id !== dv; });
       if (editingVendaId === dv) cancelEditVenda();
     }
-    else if (dd) state.despesas = state.despesas.filter(function (d) { return d.id !== dd; });
-    else if (ds) state.saques = state.saques.filter(function (s) { return s.id !== ds; });
+    else if (dd) {
+      if (!confirm('Apagar esta despesa? Não dá para desfazer.')) return;
+      state.despesas = state.despesas.filter(function (d) { return d.id !== dd; });
+    }
+    else if (ds) {
+      if (!confirm('Apagar este saque? Não dá para desfazer.')) return;
+      state.saques = state.saques.filter(function (s) { return s.id !== ds; });
+    }
     else if (dc) {
+      if (!confirm('Apagar esta campanha? As vendas atribuídas a ela ficam sem campanha. Não dá para desfazer.')) return;
       state.campanhas = state.campanhas.filter(function (c) { return c.id !== dc; });
       state.vendas = state.vendas.map(function (v) {
         return v.campaignId === dc ? Object.assign({}, v, { campaignId: null }) : v;
@@ -998,6 +1219,20 @@ function bindEvents() {
     alert('Ajustes salvos. As contas das vendas usam os valores novos.');
   });
 
+  /* Guarda: HTML antigo em cache não tem o botão e o resto segue. */
+  var btnExcel = $('btnExportExcel');
+  if (btnExcel) btnExcel.addEventListener('click', function () {
+    var bytes = buildXlsx(excelSheets(state));
+    var blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'salro-vendas-' + todayISO() + '.xlsx';
+    document.body.appendChild(a); a.click();
+    setTimeout(function () {
+      URL.revokeObjectURL(a.href);
+      if (a.parentNode) a.parentNode.removeChild(a);
+    }, 400);
+  });
   $('btnExport').addEventListener('click', function () {
     var text = JSON.stringify(buildBackupPayload(state), null, 1);
     $('backupText').value = text;
@@ -1080,6 +1315,9 @@ function driveSaveConfig() {
   localStorage.setItem('ven-driveKey', String($('driveKey').value || '').trim());
   driveShowForce(false);
   driveSetStatus('✔️ Link e chave salvos neste aparelho.');
+  /* Com link+chave no lugar, a sincronização automática já pode
+     começar: baixa e junta agora (padrão dos outros apps). */
+  autoSyncOnOpen();
 }
 function driveFetchJson(url, options) {
   var p;
@@ -1137,8 +1375,9 @@ function driveUpload(force) {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(buildBackupPayload(state))
-    }).then(function () {
+    }).then(function (w) {
       localStorage.setItem('ven-driveLastUp', String(Date.now()));
+      if (w && w.updatedAt) localStorage.setItem('ven-driveRemoteAt', String(w.updatedAt));
       driveSetStatus('✔️ Backup enviado pra nuvem com ' + state.vendas.length +
         (state.vendas.length === 1 ? ' venda.' : ' vendas.'));
       driveRenderSync();
@@ -1168,12 +1407,118 @@ function driveDownload() {
     state = res.state;
     saveState();
     localStorage.setItem('ven-driveLastDown', String(Date.now()));
+    if (r.updatedAt) localStorage.setItem('ven-driveRemoteAt', String(r.updatedAt));
     driveRenderSync();
     renderAll();
     driveSetStatus('✔️ Baixado da nuvem: ' + res.added + ' novo(s) juntado(s). Nada foi apagado.');
   }).catch(function (e) {
     driveSetStatus('');
     driveErrorAlert(e);
+  });
+}
+
+/* ============ Sincronização automática (v1.2) ============
+   Mesmo padrão aprovado do Recibos v1.23 / Salário V6.1.6, sem
+   tocar nos botões manuais, que continuam funcionando:
+   - ABERTURA: baixa a nuvem e junta por id (mergeCloudDownload,
+     a mesma junção do botão de baixar: só acrescenta, o local
+     vence, nada é apagado), em silêncio; falha de rede não mostra
+     erro nem trava o app.
+   - MUDANÇA LOCAL: toda gravação (saveState) agenda uma subida
+     com espera de 4s (agrupa lançamentos seguidos). Ao esconder
+     o app (visibilitychange), a subida pendente acontece na hora.
+   - SUBIDA SEGURA: antes de postar, relê a nuvem. Se ela está
+     EXATAMENTE como este aparelho viu por último (updatedAt
+     guardado em ven-driveRemoteAt), posta o estado local como
+     está — é assim que EXCLUSÕES se propagam. Se a nuvem mudou
+     (outro aparelho subiu algo), junta primeiro e posta o
+     resultado juntado — nunca um backup menor por cima de um
+     maior, a regra de sempre. Se o arquivo da nuvem não for do
+     Salro Vendas, a subida automática NÃO sobrescreve: o envio
+     manual com "Enviar mesmo assim" continua sendo a válvula. */
+var autoSyncReady = false;        // true depois do sync de abertura
+var autoSyncApplyingRemote = false; // true enquanto aplica a nuvem
+var autoSyncRunning = false;
+var autoSyncTimer = null;
+
+function autoSyncConfigured() {
+  var c = driveConfig();
+  return !!(c.url && c.key);
+}
+function autoSyncValidPayload(data) {
+  return !!(data && typeof data === 'object' && data.app === 'salro-vendas');
+}
+/* Aplica um backup vindo da nuvem sem disparar nova subida. */
+function autoSyncApply(data) {
+  autoSyncApplyingRemote = true;
+  try {
+    var res = mergeCloudDownload(state, data);
+    if (res.added > 0) {
+      state = res.state;
+      saveState();
+      renderAll();
+    }
+    return res.added > 0;
+  } finally { autoSyncApplyingRemote = false; }
+}
+/* Baixa e junta. Resolve true se algo entrou. Silencioso. */
+function autoSyncPull() {
+  if (!autoSyncConfigured()) return Promise.resolve(false);
+  return driveFetchJson(driveApiUrl('read'), { method: 'GET' }).then(function (r) {
+    if (!r.exists || !autoSyncValidPayload(r.data)) return false;
+    var changed = autoSyncApply(r.data);
+    localStorage.setItem('ven-driveLastDown', String(Date.now()));
+    if (r.updatedAt) localStorage.setItem('ven-driveRemoteAt', String(r.updatedAt));
+    driveRenderSync();
+    return changed;
+  }).catch(function () { return false; });
+}
+/* Sobe o estado atual, com a leitura de conferência antes. */
+function autoSyncPush() {
+  if (!autoSyncConfigured() || autoSyncRunning) return Promise.resolve(false);
+  autoSyncRunning = true;
+  var finish = function (ok) { autoSyncRunning = false; return ok; };
+  return driveFetchJson(driveApiUrl('read'), { method: 'GET' }).then(function (r) {
+    if (r && r.exists && r.data && !autoSyncValidPayload(r.data)) {
+      return finish(false); /* nuvem de outro app: não sobrescreve */
+    }
+    var known = String(localStorage.getItem('ven-driveRemoteAt') || '');
+    var cloudSame = !!(r && r.exists && r.updatedAt && String(r.updatedAt) === known);
+    if (r && r.exists && !cloudSame && autoSyncValidPayload(r.data)) autoSyncApply(r.data);
+    return driveFetchJson(driveApiUrl('write'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(buildBackupPayload(state))
+    }).then(function (w) {
+      localStorage.setItem('ven-driveLastUp', String(Date.now()));
+      if (w && w.updatedAt) localStorage.setItem('ven-driveRemoteAt', String(w.updatedAt));
+      driveRenderSync();
+      return finish(true);
+    });
+  }).catch(function () { return finish(false); });
+}
+function scheduleAutoSync() {
+  if (!autoSyncReady || autoSyncApplyingRemote || !autoSyncConfigured()) return;
+  if (autoSyncTimer) clearTimeout(autoSyncTimer);
+  autoSyncTimer = setTimeout(function () {
+    autoSyncTimer = null;
+    autoSyncPush();
+  }, 4000);
+}
+/* Sobe já, se houver subida agendada (app indo pro fundo). */
+function flushAutoSync() {
+  if (!autoSyncTimer) return;
+  clearTimeout(autoSyncTimer);
+  autoSyncTimer = null;
+  autoSyncPush();
+}
+/* Abertura do app (e logo após salvar link+chave): baixa e junta,
+   e só então libera as subidas automáticas. */
+function autoSyncOnOpen() {
+  if (!autoSyncConfigured()) { autoSyncReady = true; return Promise.resolve(false); }
+  return autoSyncPull().then(function (changed) {
+    autoSyncReady = true;
+    return changed;
   });
 }
 
@@ -1215,6 +1560,12 @@ function init() {
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js').catch(function () {});
   }
+  /* Sincronização automática (v1.2): baixa e junta ao abrir; app
+     indo pro fundo com subida agendada → sobe na hora. */
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') flushAutoSync();
+  });
+  autoSyncOnOpen();
 }
 
 if (typeof document !== 'undefined' && document.getElementById) {
@@ -1245,6 +1596,7 @@ if (typeof module !== 'undefined' && module.exports) {
     sanitizeState: sanitizeState, buildBackupPayload: buildBackupPayload,
     buildResumo: buildResumo, mergeCloudDownload: mergeCloudDownload,
     shouldBlockUpload: shouldBlockUpload,
+    moneyClass: moneyClass, excelSheets: excelSheets, buildXlsx: buildXlsx,
     mergeImport: mergeImport, renderVersionFooter: renderVersionFooter
   };
 }
