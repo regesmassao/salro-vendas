@@ -73,6 +73,14 @@
   .sticky .pv{color:var(--creme);font-weight:800;font-size:19px;white-space:nowrap}
   .sticky .pv small{display:block;font-size:11px;font-weight:600;color:#aeb9d2}
   .sticky a{flex:1;text-align:center;background:var(--tan);color:var(--marinho);font-weight:800;padding:13px 10px;border-radius:10px;text-decoration:none;font-size:16px}
+
+  /* VARIANTE MÍNIMA: preço no topo + confiança junto ao botão */
+  .hero{padding:40px 0 36px}
+  .hero .preco-topo{display:flex;align-items:baseline;gap:12px;margin:18px 0 4px}
+  .hero .preco-topo .valor{font-size:44px;font-weight:800;color:var(--creme);line-height:1}
+  .hero .preco-topo .cond{color:#d8deeb;font-size:14.5px;line-height:1.35}
+  .confianca-topo{text-align:center;font-size:13.5px;color:#aeb9d2;margin-top:12px}
+  .confianca-faq{text-align:center;font-size:13.5px;color:var(--suave);margin-top:12px}
 </style>
 </head>
 <body>
@@ -82,8 +90,10 @@
     <div class="eyebrow">Miniguia · Salro Guias</div>
     <h1>Chegada ao Japão sem perrengue</h1>
     <div class="sub">O miniguia de quem já fez essa mudança duas vezes — e pagou caro pelos erros da primeira.</div>
+    <div class="preco-topo"><span class="valor">R$ 47</span><span class="cond">Pagamento único, via Pix ou cartão. Sem mensalidade.</span></div>
     <p>Chegue ao Japão com o dinheiro certo, os documentos certos e os primeiros 14 dias resolvidos: o que fazer antes de embarcar, a ordem exata dos primeiros dias e como não cair nas armadilhas da primeira moradia. Com valores reais, de quem vive isso hoje.</p>
     <a class="cta" href="https://pay.kiwify.com.br/tS1xE5X">Quero chegar sem perrengue →</a>
+    <div class="confianca-topo">Garantia de 7 dias · Pagamento seguro via Pix ou cartão, pela Kiwify</div>
     <div class="micro"><span>R$ 47 · pagamento único</span><span>Acesso imediato</span><span>7 dias de garantia</span></div>
   </div>
 </header>
@@ -220,6 +230,7 @@
       <p>Um brasileiro que mora e trabalha no Japão e fez essa mudança duas vezes (2022 e 2026). Nada aqui é teoria copiada: são os meus números, os meus erros e o que funcionou na prática.</p>
     </details>
     <a class="cta" href="https://pay.kiwify.com.br/tS1xE5X" style="margin-top:18px">Quero chegar sem perrengue →</a>
+    <div class="confianca-faq">Garantia de 7 dias · Pagamento seguro via Pix ou cartão, pela Kiwify</div>
   </div>
 </section>
 
@@ -231,7 +242,7 @@
 </footer>
 
 <div class="sticky">
-  <div class="pv">R$ 47<small>pagamento único</small></div>
+  <div class="pv">R$ 47<small>pagamento único · 7 dias de garantia</small></div>
   <a href="https://pay.kiwify.com.br/tS1xE5X">Quero chegar sem perrengue →</a>
 </div>
 
