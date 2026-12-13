@@ -211,7 +211,7 @@ check('barras: lucro 2026-09', ml.filter(x => x.month === '2026-09')[0].lucro, 3
 /* ---- Versão: APP_VERSION × cache do SW ---- */
 const sw = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
 const cacheName = (sw.match(/salro-vendas-v[0-9-]+/) || [])[0];
-check('APP_VERSION', app.APP_VERSION, '1.2');
+check('APP_VERSION', app.APP_VERSION, '1.3');
 check('cache do sw bate com APP_VERSION', cacheName, 'salro-vendas-v' + app.APP_VERSION.replace(/\./g, '-'));
 
 /* ---- Rodapé de versão (DOM mínimo) ---- */
@@ -233,11 +233,11 @@ function fakeDoc() {
   };
 }
 const doc = fakeDoc();
-check('rodapé: texto', app.renderVersionFooter(doc), 'Salro Vendas · versão 1.2');
+check('rodapé: texto', app.renderVersionFooter(doc), 'Salro Vendas · versão 1.3');
 app.renderVersionFooter(doc);
 check('rodapé: não duplica no Início', doc.views['view-home'].children.length, 1);
 check('rodapé: não duplica nos Ajustes', doc.views['view-ajustes'].children.length, 1);
-check('rodapé: texto no elemento', doc.views['view-home'].children[0].textContent, 'Salro Vendas · versão 1.2');
+check('rodapé: texto no elemento', doc.views['view-home'].children[0].textContent, 'Salro Vendas · versão 1.3');
 
 /* ---- Nuvem: envelope do payload ---- */
 check('payload: app', payload.app, 'salro-vendas');
@@ -349,9 +349,9 @@ check('excel: despesas US$ separada', sheetNames.includes('Despesas US$'), true)
 const shVendas = sheets.filter(s => s.name === 'Vendas')[0];
 check('excel vendas: cabeçalho + 2 vendas + total', shVendas.rows.length, 4);
 check('excel vendas: linha da venda kiwify (bruto/taxa/líquido/reserva/lucro)',
-  shVendas.rows[1].slice(4), [47, 6.72, 40.28, 8.06, 32.22]);
-check('excel vendas: total bruto', shVendas.rows[3][4], 94);
-check('excel vendas: total lucro', shVendas.rows[3][8], 64.11);
+  shVendas.rows[1].slice(6), [47, 6.72, 40.28, 8.06, 32.22]);
+check('excel vendas: total bruto', shVendas.rows[3][6], 94);
+check('excel vendas: total lucro', shVendas.rows[3][10], 64.11);
 const shJPY = sheets.filter(s => s.name === 'Despesas ¥')[0];
 check('excel ¥: só a despesa em iene', shJPY.rows.length, 3);
 check('excel ¥: valor em ienes (não convertido)', shJPY.rows[1][2], 1600);

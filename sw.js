@@ -1,5 +1,5 @@
 /* Salro Vendas — service worker: network-first, offline fallback */
-const CACHE = 'salro-vendas-v1-2';
+const CACHE = 'salro-vendas-v1-3';
 const SHELL = [
   './',
   './index.html',

@@ -17,7 +17,7 @@
 'use strict';
 
 /* ============ Constantes ============ */
-var APP_VERSION = '1.2';
+var APP_VERSION = '1.3';
 var LS_KEY = 'ven-state';
 var DEFAULT_PRODUCT = 'Miniguia — Chegada ao Japão sem perrengue';
 var CHANNELS = { kiwify: 'Kiwify', hotmart: 'Hotmart', eduzz: 'Eduzz' };
@@ -29,7 +29,10 @@ var DEFAULT_CONFIG = {
     hotmart: { pct: 9.9, fixed: 2.49 },
     eduzz: { pct: 4.9, fixed: 2.49 }
   },
-  saqueFee: 3.67
+  saqueFee: 3.67,
+  /* Dias até o dinheiro liberar, por plataforma (v1.3): padrão
+     Kiwify Pix = 2 dias; ajustável em Ajustes. */
+  payoutDays: { kiwify: 2, hotmart: 2, eduzz: 2 }
 };
 /* A lista de canais é dirigida pela config: uma plataforma nova é
    uma entrada em DEFAULT_CONFIG.fees (+ o rótulo em CHANNELS). */
@@ -117,10 +120,21 @@ function saleBreakdown(venda, config) {
     reserva: reserva, lucro: net - reserva
   };
 }
+function isRefunded(v) { return !!v && v.status === 'reembolsada'; }
+function activeSales(vendas) {
+  return (vendas || []).filter(function (v) { return !isRefunded(v); });
+}
+/* Totais SÓ das vendas ativas: reembolsada sai de todos os totais de
+   venda e aparece em linha própria (refundCount/refundGross). */
 function totals(vendas, config) {
-  var t = { count: 0, gross: 0, fee: 0, netPlataforma: 0, reserva: 0, lucro: 0 };
+  var t = { count: 0, gross: 0, fee: 0, netPlataforma: 0, reserva: 0, lucro: 0,
+    refundCount: 0, refundGross: 0, refundNet: 0 };
   (vendas || []).forEach(function (v) {
     var b = saleBreakdown(v, config);
+    if (isRefunded(v)) {
+      t.refundCount++; t.refundGross += b.gross; t.refundNet += b.netPlataforma;
+      return;
+    }
     t.count++;
     t.gross += b.gross; t.fee += b.fee; t.netPlataforma += b.netPlataforma;
     t.reserva += b.reserva; t.lucro += b.lucro;
@@ -161,22 +175,120 @@ function campaignGastoBRL(campaign) {
   }
   return null;
 }
-function campaignMetrics(campaign, vendas, config) {
-  var attributed = (vendas || []).filter(function (v) {
+/* ---- Lançamentos diários de gasto (v1.3) ----
+   Registro: {id, campaignId, date, amountCents, currency, clicks,
+   checkouts, source:'meta-auto'|'manual', note}. clicks/checkouts
+   null = sem medição (nunca inventar). Trava de duplicado:
+   campanha+data+fonte — gravar de novo no mesmo dia ATUALIZA. */
+function adSpendKey(a) {
+  return a.campaignId + '|' + a.date + '|' + a.source;
+}
+function sanitizeAdSpend(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  if (typeof raw.id !== 'string' || !raw.id) return null;
+  if (typeof raw.campaignId !== 'string' || !raw.campaignId) return null;
+  var amount = Number(raw.amountCents);
+  if (!isFinite(amount) || amount < 0) return null;
+  function countOrNull(x) {
+    if (x == null || x === '') return null;
+    var n = Number(x);
+    return isFinite(n) && n >= 0 ? Math.round(n) : null;
+  }
+  return {
+    id: raw.id,
+    campaignId: raw.campaignId,
+    date: validISODate(raw.date) ? raw.date : todayISO(),
+    amountCents: Math.round(amount),
+    currency: CURRENCIES.indexOf(raw.currency) >= 0 ? raw.currency : 'BRL',
+    clicks: countOrNull(raw.clicks),
+    checkouts: countOrNull(raw.checkouts),
+    source: raw.source === 'meta-auto' ? 'meta-auto' : 'manual',
+    note: typeof raw.note === 'string' ? raw.note : ''
+  };
+}
+/* Insere ou atualiza pela trava campanha+data+fonte (mantém o id
+   existente, para o merge da nuvem não duplicar). Puro. */
+function upsertAdSpend(list, entryRaw) {
+  var entry = sanitizeAdSpend(entryRaw);
+  var out = (list || []).map(sanitizeAdSpend).filter(Boolean);
+  if (!entry) return { list: out, action: 'ignored' };
+  var key = adSpendKey(entry);
+  for (var i = 0; i < out.length; i++) {
+    if (adSpendKey(out[i]) === key) {
+      entry.id = out[i].id;
+      out[i] = entry;
+      return { list: out, action: 'updated', entry: entry };
+    }
+  }
+  out.push(entry);
+  return { list: out, action: 'added', entry: entry };
+}
+/* Deduplica uma lista inteira pela trava (última ocorrência vence). */
+function dedupeAdSpends(list) {
+  var out = [];
+  (list || []).forEach(function (a) { out = upsertAdSpend(out, a).list; });
+  return out;
+}
+function campaignAdSpends(campaign, adSpends) {
+  if (!campaign) return [];
+  return dedupeAdSpends((adSpends || []).filter(function (a) {
+    return a && a.campaignId === campaign.id;
+  }));
+}
+/* Converte um lançamento para centavos de R$: BRL direto; moeda da
+   campanha via rateToBRL declarado; outra moeda sem taxa = null. */
+function adSpendBRL(campaign, a) {
+  if (!a) return null;
+  if (a.currency === 'BRL') return a.amountCents;
+  if (campaign && a.currency === campaign.moeda &&
+      typeof campaign.rateToBRL === 'number' && campaign.rateToBRL > 0) {
+    return Math.round(a.amountCents / 100 * campaign.rateToBRL * 100);
+  }
+  return null;
+}
+/* Gasto efetivo da campanha: havendo lançamentos diários, eles são a
+   fonte (o campo legado `gasto` vira só histórico); sem lançamentos,
+   vale o gasto legado. Totais por moeda separados, sempre. */
+function campaignSpend(campaign, adSpends) {
+  var list = campaignAdSpends(campaign, adSpends);
+  var byCurrency = { BRL: 0, JPY: 0, USD: 0 };
+  if (!list.length) {
+    var legacy = campaignGastoBRL(campaign);
+    if (campaign) byCurrency[campaign.moeda] = toCents(campaign.gasto);
+    return { entries: [], byCurrency: byCurrency, gastoBRL: legacy, fromDaily: false };
+  }
+  var brl = 0, convertible = true;
+  list.forEach(function (a) {
+    byCurrency[a.currency] += a.amountCents;
+    var v = adSpendBRL(campaign, a);
+    if (v == null) convertible = false; else brl += v;
+  });
+  return { entries: list, byCurrency: byCurrency,
+    gastoBRL: convertible ? brl : null, fromDaily: true };
+}
+function campaignMetrics(campaign, vendas, config, adSpends) {
+  var attributedAll = (vendas || []).filter(function (v) {
     return v.campaignId && v.campaignId === campaign.id;
   });
-  var receita = 0, lucro = 0;
+  var attributed = activeSales(attributedAll);
+  var receita = 0, lucro = 0, liquido = 0;
   attributed.forEach(function (v) {
     var b = saleBreakdown(v, config);
     receita += b.gross;
     lucro += b.lucro;
+    liquido += b.netPlataforma;
   });
-  var gastoBRL = campaignGastoBRL(campaign);
+  var spend = campaignSpend(campaign, adSpends);
+  var gastoBRL = spend.gastoBRL;
   return {
     numVendas: attributed.length,
+    numReembolsos: attributedAll.length - attributed.length,
     receitaBruta: receita,
+    liquidoAtribuido: liquido,
     lucroAtribuido: lucro,
-    gastoOriginalCents: toCents(campaign.gasto),
+    gastoOriginalCents: spend.byCurrency[campaign.moeda] || 0,
+    gastoByCurrency: spend.byCurrency,
+    gastoFromDaily: spend.fromDaily,
     gastoBRL: gastoBRL,
     cac: (gastoBRL != null && attributed.length > 0)
       ? Math.round(gastoBRL / attributed.length) : null,
@@ -186,10 +298,10 @@ function campaignMetrics(campaign, vendas, config) {
 }
 /* Soma do gasto em anúncios já convertido (só campanhas com valor
    em R$ conhecido) — base do KPI "Gasto em anúncios" do painel. */
-function adsTotalsBRL(campanhas) {
+function adsTotalsBRL(campanhas, adSpends) {
   var total = 0;
   (campanhas || []).forEach(function (c) {
-    var g = campaignGastoBRL(c);
+    var g = campaignSpend(c, adSpends).gastoBRL;
     if (g != null) total += g;
   });
   return total;
@@ -199,9 +311,9 @@ function unattributedCount(vendas) {
 }
 /* Resumo por produto: vendas + conta completa + gasto em anúncios
    das campanhas daquele produto (conversível) + lucro após anúncios. */
-function productSummaries(vendas, campanhas, config) {
+function productSummaries(vendas, campanhas, config, adSpends) {
   var byProduct = {};
-  (vendas || []).forEach(function (v) {
+  activeSales(vendas).forEach(function (v) {
     var p = byProduct[v.product];
     if (!p) {
       p = byProduct[v.product] = {
@@ -216,7 +328,7 @@ function productSummaries(vendas, campanhas, config) {
   (campanhas || []).forEach(function (c) {
     var p = byProduct[c.produto];
     if (!p) return;
-    var g = campaignGastoBRL(c);
+    var g = campaignSpend(c, adSpends).gastoBRL;
     if (g != null) p.gastoAnuncios += g;
   });
   return Object.keys(byProduct).map(function (k) {
@@ -238,13 +350,222 @@ function monthlyLucro(vendas, config, refISO, months) {
     idx[key] = out.length;
     out.push({ month: key, lucro: 0, count: 0 });
   }
-  (vendas || []).forEach(function (v) {
+  activeSales(vendas).forEach(function (v) {
     var key = String(v.date || '').slice(0, 7);
     if (idx[key] === undefined) return;
     out[idx[key]].lucro += saleBreakdown(v, config).lucro;
     out[idx[key]].count++;
   });
   return out;
+}
+
+
+/* ============ Insights v1.3 (puro) ============ */
+function addDaysISO(iso, days) {
+  var p = String(iso).split('-');
+  var d = new Date(+p[0], +p[1] - 1, +p[2] + (Number(days) || 0));
+  return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+}
+/* Série diária da campanha: gasto (lançamentos), cliques/checkouts
+   (null = sem medição naquele dia), vendas atribuídas do dia, CPA do
+   dia em R$ (null sem venda ou sem conversão). */
+function campaignDailySeries(campaign, vendas, adSpends, config) {
+  var byDate = {};
+  function slot(date) {
+    if (!byDate[date]) byDate[date] = {
+      date: date, spendByCurrency: { BRL: 0, JPY: 0, USD: 0 },
+      spendBRL: 0, spendConvertible: true, hasSpend: false,
+      clicks: null, checkouts: null, sales: 0, receita: 0, lucro: 0
+    };
+    return byDate[date];
+  }
+  campaignAdSpends(campaign, adSpends).forEach(function (a) {
+    var d = slot(a.date);
+    d.hasSpend = true;
+    d.spendByCurrency[a.currency] += a.amountCents;
+    var v = adSpendBRL(campaign, a);
+    if (v == null) d.spendConvertible = false; else d.spendBRL += v;
+    if (a.clicks != null) d.clicks = (d.clicks || 0) + a.clicks;
+    if (a.checkouts != null) d.checkouts = (d.checkouts || 0) + a.checkouts;
+  });
+  activeSales(vendas).forEach(function (v) {
+    if (!v.campaignId || v.campaignId !== campaign.id) return;
+    var d = slot(v.date);
+    var b = saleBreakdown(v, config);
+    d.sales++; d.receita += b.gross; d.lucro += b.lucro;
+  });
+  return Object.keys(byDate).sort().map(function (k) {
+    var d = byDate[k];
+    d.spendBRL = d.spendConvertible ? d.spendBRL : null;
+    d.cpa = (d.spendBRL != null && d.sales > 0)
+      ? Math.round(d.spendBRL / d.sales) : null;
+    return d;
+  });
+}
+/* Por campanha, NUNCA somada com outra: gastou / vendeu / sobrou,
+   CPA, margem (líquido médio por venda = lucro médio atribuído;
+   sem venda na campanha, usa a média geral como referência e diz
+   isso em margemFonte), alerta de CPA acima da margem 2 dias
+   seguidos, break-even de hoje e funil. */
+function campaignInsights(campaign, vendas, adSpends, config, refISO) {
+  var today = validISODate(refISO) ? refISO : todayISO();
+  var m = campaignMetrics(campaign, vendas, config, adSpends);
+  var series = campaignDailySeries(campaign, vendas, adSpends, config);
+  var margem = null, margemFonte = null;
+  if (m.numVendas > 0) {
+    margem = Math.round(m.lucroAtribuido / m.numVendas);
+    margemFonte = 'campanha';
+  } else {
+    var tAll = totals(vendas, config);
+    if (tAll.count > 0) {
+      margem = Math.round(tAll.lucro / tAll.count);
+      margemFonte = 'geral';
+    }
+  }
+  var cpa = (m.gastoBRL != null && m.numVendas > 0)
+    ? Math.round(m.gastoBRL / m.numVendas) : null;
+  /* Alerta: últimos 2 dias COM gasto, em datas consecutivas, com
+     CPA do dia acima da margem (dia com gasto e zero venda conta:
+     CPA infinito). Sem margem de referência, não alerta. */
+  var spendDays = series.filter(function (d) {
+    return d.hasSpend && d.spendBRL != null && d.spendBRL > 0;
+  });
+  var alerta = false, alertaDias = [];
+  if (margem != null && spendDays.length >= 2) {
+    var d1 = spendDays[spendDays.length - 2];
+    var d2 = spendDays[spendDays.length - 1];
+    function acima(d) { return d.sales === 0 || d.cpa > margem; }
+    if (addDaysISO(d1.date, 1) === d2.date && acima(d1) && acima(d2)) {
+      alerta = true; alertaDias = [d1.date, d2.date];
+    }
+  }
+  /* Break-even de hoje: gasto de hoje (R$) e quanto precisa vender
+     em bruto para o lucro cobrir — estimativa pela razão
+     lucro/bruto média (campanha, senão geral); sem base, só o lucro
+     necessário, sem inventar bruto. */
+  var hoje = series.filter(function (d) { return d.date === today; })[0] || null;
+  var gastoHojeBRL = hoje ? hoje.spendBRL : null;
+  var ratio = null;
+  if (m.receitaBruta > 0 && m.lucroAtribuido > 0) ratio = m.lucroAtribuido / m.receitaBruta;
+  else {
+    var t2 = totals(vendas, config);
+    if (t2.gross > 0 && t2.lucro > 0) ratio = t2.lucro / t2.gross;
+  }
+  var breakEven = {
+    gastoHojeBRL: gastoHojeBRL,
+    lucroNecessario: gastoHojeBRL,
+    brutoEstimado: (gastoHojeBRL != null && ratio)
+      ? Math.ceil(gastoHojeBRL / ratio) : null,
+    vendasHoje: hoje ? hoje.sales : 0,
+    lucroHoje: hoje ? hoje.lucro : 0
+  };
+  /* Funil: só soma o que foi medido; etapa sem nenhuma medição =
+     null ("sem medição" na tela). */
+  var clicks = null, checkouts = null;
+  campaignAdSpends(campaign, adSpends).forEach(function (a) {
+    if (a.clicks != null) clicks = (clicks || 0) + a.clicks;
+    if (a.checkouts != null) checkouts = (checkouts || 0) + a.checkouts;
+  });
+  return {
+    metrics: m, series: series, cpa: cpa, margem: margem,
+    margemFonte: margemFonte, alertaCPA: alerta, alertaDias: alertaDias,
+    breakEven: breakEven,
+    funnel: { clicks: clicks, checkouts: checkouts, sales: m.numVendas },
+    sobrou: m.resultado
+  };
+}
+/* Order bump + ticket + líquido por venda (só vendas ativas). */
+function bumpStats(vendas, config) {
+  var act = activeSales(vendas);
+  var t = totals(act, config);
+  var bumps = act.filter(function (v) { return !!v.isBump; }).length;
+  return {
+    sales: t.count, bumps: bumps,
+    bumpRate: t.count > 0 ? bumps / t.count : null,
+    ticketMedio: t.count > 0 ? Math.round(t.gross / t.count) : null,
+    liquidoPorVenda: t.count > 0 ? Math.round(t.netPlataforma / t.count) : null,
+    lucroPorVenda: t.count > 0 ? Math.round(t.lucro / t.count) : null
+  };
+}
+/* Calendário de repasse: liberação = data da venda + dias da
+   plataforma (config.payoutDays). "A caminho" = liberação de hoje
+   em diante, com data e líquido de cada venda. */
+function payoutCalendar(vendas, config, refISO) {
+  var today = validISODate(refISO) ? refISO : todayISO();
+  var cfg = sanitizeConfig(config);
+  var items = activeSales(vendas).map(function (v) {
+    var days = cfg.payoutDays[v.channel];
+    if (typeof days !== 'number') days = 2;
+    var b = saleBreakdown(v, cfg);
+    return {
+      id: v.id, product: v.product, channel: v.channel, date: v.date,
+      releaseDate: addDaysISO(v.date, days), payoutDays: days,
+      gross: b.gross, netPlataforma: b.netPlataforma
+    };
+  }).sort(function (a, b) {
+    return a.releaseDate < b.releaseDate ? -1 : a.releaseDate > b.releaseDate ? 1 : 0;
+  });
+  var upcoming = items.filter(function (i) { return i.releaseDate >= today; });
+  var released = items.filter(function (i) { return i.releaseDate < today; });
+  function sum(list) {
+    return list.reduce(function (acc, i) { return acc + i.netPlataforma; }, 0);
+  }
+  return { items: items, upcoming: upcoming, upcomingTotal: sum(upcoming),
+    releasedTotal: sum(released), today: today };
+}
+/* Semana × semana: últimos 7 dias (incl. hoje) × 7 anteriores.
+   Gasto só dos lançamentos diários convertíveis (gasto legado de
+   campanha não tem data diária — fica fora, sem inventar quebra). */
+function weekCompare(vendas, campanhas, adSpends, config, refISO) {
+  var today = validISODate(refISO) ? refISO : todayISO();
+  var curStart = addDaysISO(today, -6), prevStart = addDaysISO(today, -13);
+  var prevEnd = addDaysISO(today, -7);
+  function inRange(date, a, b) { return date >= a && date <= b; }
+  function salesIn(a, b) {
+    var list = activeSales(vendas).filter(function (v) { return inRange(v.date, a, b); });
+    var t = totals(list, config);
+    return { count: t.count, gross: t.gross, liquido: t.netPlataforma, lucro: t.lucro };
+  }
+  var campById = {};
+  (campanhas || []).forEach(function (c) { campById[c.id] = c; });
+  function spendIn(a, b) {
+    var total = 0, unconverted = 0;
+    dedupeAdSpends(adSpends || []).forEach(function (e) {
+      if (!inRange(e.date, a, b)) return;
+      var v = adSpendBRL(campById[e.campaignId] || null, e);
+      if (v == null) unconverted++; else total += v;
+    });
+    return { gastoBRL: total, unconverted: unconverted };
+  }
+  var cur = salesIn(curStart, today), prev = salesIn(prevStart, prevEnd);
+  var curSpend = spendIn(curStart, today), prevSpend = spendIn(prevStart, prevEnd);
+  function delta(c, p) {
+    return { atual: c, anterior: p, diff: c - p,
+      dir: c > p ? 'up' : c < p ? 'down' : 'flat' };
+  }
+  return {
+    curStart: curStart, curEnd: today, prevStart: prevStart, prevEnd: prevEnd,
+    vendas: delta(cur.count, prev.count),
+    liquido: delta(cur.liquido, prev.liquido),
+    lucro: delta(cur.lucro, prev.lucro),
+    gasto: delta(curSpend.gastoBRL, prevSpend.gastoBRL),
+    gastoSemConversao: curSpend.unconverted + prevSpend.unconverted
+  };
+}
+/* Quantidade de vendas por produto × plataforma (só ativas). */
+function productPlatformCounts(vendas) {
+  var by = {};
+  activeSales(vendas).forEach(function (v) {
+    if (!by[v.product]) {
+      by[v.product] = { product: v.product, total: 0, byChannel: {} };
+      CHANNEL_KEYS.forEach(function (ch) { by[v.product].byChannel[ch] = 0; });
+    }
+    by[v.product].total++;
+    if (by[v.product].byChannel[v.channel] == null) by[v.product].byChannel[v.channel] = 0;
+    by[v.product].byChannel[v.channel]++;
+  });
+  return Object.keys(by).map(function (k) { return by[k]; })
+    .sort(function (a, b) { return b.total - a.total; });
 }
 
 /* ============ Importação de relatório da plataforma (puro) ============
@@ -406,9 +727,17 @@ function sanitizeConfig(raw) {
   }
   var feesOut = {};
   CHANNEL_KEYS.forEach(function (ch) { feesOut[ch] = feeOf(ch); });
+  var payoutIn = (c.payoutDays && typeof c.payoutDays === 'object') ? c.payoutDays : {};
+  var payoutOut = {};
+  CHANNEL_KEYS.forEach(function (ch) {
+    var d = Number(payoutIn[ch]);
+    payoutOut[ch] = (isFinite(d) && d >= 0 && d <= 365)
+      ? Math.round(d) : DEFAULT_CONFIG.payoutDays[ch];
+  });
   return {
     taxPct: (typeof c.taxPct === 'number' && isFinite(c.taxPct) && c.taxPct >= 0 && c.taxPct <= 100)
       ? c.taxPct : DEFAULT_CONFIG.taxPct,
+    payoutDays: payoutOut,
     fees: feesOut,
     saqueFee: (typeof c.saqueFee === 'number' && isFinite(c.saqueFee) && c.saqueFee >= 0)
       ? round2(c.saqueFee) : DEFAULT_CONFIG.saqueFee
@@ -434,7 +763,11 @@ function sanitizeVenda(raw) {
        (null = sem atribuição; importadas começam sem atribuição). */
     txid: (typeof raw.txid === 'string' && raw.txid.trim()) ? raw.txid.trim() : null,
     origin: raw.origin === 'import' ? 'import' : 'manual',
-    campaignId: (typeof raw.campaignId === 'string' && raw.campaignId) ? raw.campaignId : null
+    campaignId: (typeof raw.campaignId === 'string' && raw.campaignId) ? raw.campaignId : null,
+    /* v1.3: order bump e status. Reembolsada sai dos totais de
+       venda e aparece em linha própria. */
+    isBump: raw.isBump === true,
+    status: raw.status === 'reembolsada' ? 'reembolsada' : 'aprovada'
   };
 }
 function sanitizeDespesa(raw) {
@@ -490,6 +823,7 @@ function sanitizeState(raw) {
     despesas: list(s.despesas, sanitizeDespesa),
     saques: list(s.saques, sanitizeSaque),
     campanhas: list(s.campanhas, sanitizeCampanha),
+    adSpends: dedupeAdSpends(list(s.adSpends, sanitizeAdSpend)),
     config: sanitizeConfig(s.config)
   };
 }
@@ -498,7 +832,8 @@ function sanitizeState(raw) {
 function extractState(raw) {
   if (raw && typeof raw === 'object' && raw.data && typeof raw.data === 'object' &&
       (Array.isArray(raw.data.vendas) || Array.isArray(raw.data.despesas) ||
-       Array.isArray(raw.data.saques) || Array.isArray(raw.data.campanhas) || raw.data.config)) {
+       Array.isArray(raw.data.saques) || Array.isArray(raw.data.campanhas) ||
+       Array.isArray(raw.data.adSpends) || raw.data.config)) {
     return raw.data;
   }
   return raw;
@@ -529,7 +864,7 @@ function buildBackupPayload(state) {
   var s = sanitizeState(state);
   var data = {
     vendas: s.vendas, despesas: s.despesas, saques: s.saques,
-    campanhas: s.campanhas, config: s.config,
+    campanhas: s.campanhas, adSpends: s.adSpends, config: s.config,
     resumo: buildResumo(s)
   };
   return {
@@ -557,12 +892,21 @@ function mergeImport(existing, incomingRaw) {
     return Object.keys(byId).map(function (k) { return byId[k]; });
   }
   var hasConfig = !!(incRaw && typeof incRaw === 'object' && incRaw.config);
+  /* Lançamentos de gasto: merge pela trava campanha+data+fonte —
+     importar de novo atualiza, nunca duplica. */
+  var mergedSpends = cur.adSpends;
+  inc.adSpends.forEach(function (a) {
+    var r = upsertAdSpend(mergedSpends, a);
+    if (r.action === 'added') added++; else if (r.action === 'updated') updated++;
+    mergedSpends = r.list;
+  });
   return {
     state: {
       vendas: mergeList(cur.vendas, inc.vendas),
       despesas: mergeList(cur.despesas, inc.despesas),
       saques: mergeList(cur.saques, inc.saques),
       campanhas: mergeList(cur.campanhas, inc.campanhas),
+      adSpends: mergedSpends,
       config: hasConfig ? inc.config : cur.config
     },
     added: added, updated: updated
@@ -576,7 +920,7 @@ function mergeImport(existing, incomingRaw) {
 function mergeCloudDownload(existing, incomingRaw) {
   var cur = sanitizeState(existing);
   var inc = sanitizeState(extractState(incomingRaw));
-  var added = 0;
+  var added = 0, updated = 0;
   function addOnly(curList, incList) {
     var ids = {};
     curList.forEach(function (it) { ids[it.id] = true; });
@@ -586,15 +930,32 @@ function mergeCloudDownload(existing, incomingRaw) {
     });
     return out;
   }
+  /* Lançamentos de gasto são a exceção ao "local vence": a Muse
+     grava o gasto do dia na nuvem (fonte meta-auto) e a atualização
+     precisa chegar ao aparelho. A trava campanha+data+fonte faz o
+     lançamento da nuvem ATUALIZAR o do mesmo dia sem duplicar e sem
+     apagar os lançamentos manuais nem os outros dias. */
+  var mergedSpends = cur.adSpends;
+  inc.adSpends.forEach(function (a) {
+    var before = mergedSpends.filter(function (x) {
+      return adSpendKey(x) === adSpendKey(a);
+    })[0];
+    var r = upsertAdSpend(mergedSpends, a);
+    if (r.action === 'added') added++;
+    else if (r.action === 'updated' && before &&
+      JSON.stringify(before) !== JSON.stringify(r.entry)) updated++;
+    mergedSpends = r.list;
+  });
   return {
     state: {
       vendas: addOnly(cur.vendas, inc.vendas),
       despesas: addOnly(cur.despesas, inc.despesas),
       saques: addOnly(cur.saques, inc.saques),
       campanhas: addOnly(cur.campanhas, inc.campanhas),
+      adSpends: mergedSpends,
       config: cur.config
     },
-    added: added
+    added: added, updated: updated
   };
 }
 /* Trava de segurança do envio: nunca sobrescrever em silêncio um
@@ -620,7 +981,7 @@ function excelSheets(rawState) {
   var sheets = [];
 
   /* Vendas — a conta completa de cada uma, em R$ */
-  var vRows = [['Data', 'Produto', 'Canal', 'Campanha', 'Bruto (R$)', 'Taxa (R$)',
+  var vRows = [['Data', 'Produto', 'Canal', 'Campanha', 'Bump', 'Status', 'Bruto (R$)', 'Taxa (R$)',
     'Líquido plataforma (R$)', 'Reserva (R$)', 'Lucro (R$)']];
   var campNameById = {};
   s.campanhas.forEach(function (c) { campNameById[c.id] = c.nome; });
@@ -632,12 +993,17 @@ function excelSheets(rawState) {
     var b = saleBreakdown(v, cfg);
     vRows.push([v.date, v.product, CHANNELS[v.channel] || v.channel,
       v.campaignId ? (campNameById[v.campaignId] || '') : '',
+      v.isBump ? 'sim' : 'não', isRefunded(v) ? 'reembolsada' : 'aprovada',
       n(b.gross), n(b.fee), n(b.netPlataforma), n(b.reserva), n(b.lucro)]);
   });
   var tv = totals(s.vendas, cfg);
   if (sorted.length) {
-    vRows.push(['Total', '', '', '', n(tv.gross), n(tv.fee),
+    vRows.push(['Total (sem reembolsos)', '', '', '', '', '', n(tv.gross), n(tv.fee),
       n(tv.netPlataforma), n(tv.reserva), n(tv.lucro)]);
+    if (tv.refundCount) {
+      vRows.push(['Reembolsos (' + tv.refundCount + ')', '', '', '', '', '',
+        n(tv.refundGross), '', n(tv.refundNet), '', '']);
+    }
   }
   sheets.push({ name: 'Vendas', rows: vRows });
 
@@ -648,7 +1014,7 @@ function excelSheets(rawState) {
     return String(v.date || '').slice(0, 7) === mes;
   });
   var tm = totals(doMes, cfg);
-  var ads = adsTotalsBRL(s.campanhas);
+  var ads = adsTotalsBRL(s.campanhas, s.adSpends);
   sheets.push({ name: 'Resumo', rows: [
     ['', 'Vendas', 'Bruto (R$)', 'Taxas (R$)', 'Líquido plataforma (R$)',
       'Reserva (R$)', 'Lucro (R$)', 'Gasto em anúncios (R$)', 'Lucro após anúncios (R$)'],
@@ -664,7 +1030,7 @@ function excelSheets(rawState) {
     'Gasto em R$', 'Vendas atribuídas', 'Receita bruta (R$)', 'CAC (R$)',
     'ROAS', 'Resultado (R$)']];
   s.campanhas.forEach(function (c) {
-    var m = campaignMetrics(c, s.vendas, cfg);
+    var m = campaignMetrics(c, s.vendas, cfg, s.adSpends);
     cRows.push([c.nome, c.produto, c.inicio, c.fim || '', c.moeda,
       m.gastoBRL != null ? n(m.gastoBRL) : '',
       m.numVendas, n(m.receitaBruta),
@@ -673,6 +1039,28 @@ function excelSheets(rawState) {
       m.resultado != null ? n(m.resultado) : '']);
   });
   sheets.push({ name: 'Campanhas', rows: cRows });
+
+  /* Lançamentos diários de anúncio — uma coluna por moeda, nunca
+     somadas entre si; cliques/checkouts vazios = sem medição. */
+  if (s.adSpends.length) {
+    var aRows = [['Data', 'Campanha', 'Fonte', 'Gasto (R$)', 'Gasto (US$)',
+      'Gasto (¥)', 'Cliques', 'Checkouts', 'Nota']];
+    var aTotals = { BRL: 0, USD: 0, JPY: 0 };
+    s.adSpends.slice().sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+      return a.id < b.id ? -1 : 1;
+    }).forEach(function (a) {
+      aTotals[a.currency] += a.amountCents;
+      aRows.push([a.date, campNameById[a.campaignId] || a.campaignId, a.source,
+        a.currency === 'BRL' ? n(a.amountCents) : '',
+        a.currency === 'USD' ? n(a.amountCents) : '',
+        a.currency === 'JPY' ? n(a.amountCents) : '',
+        a.clicks == null ? '' : a.clicks,
+        a.checkouts == null ? '' : a.checkouts, a.note || '']);
+    });
+    aRows.push(['Total por moeda', '', '', n(aTotals.BRL), n(aTotals.USD), n(aTotals.JPY), '', '', '']);
+    sheets.push({ name: 'Anúncios por dia', rows: aRows });
+  }
 
   /* Despesas — uma planilha por moeda, com total da própria moeda */
   CURRENCIES.forEach(function (cur) {
@@ -819,16 +1207,38 @@ function sortedByDateDesc(list) {
 
 var selectedBarMonth = null; /* mês tocado nas barras do painel */
 var editingVendaId = null;   /* venda em edição no formulário */
+var openWidget = null;       /* widget da Início com detalhe aberto */
 
 function campaignName(id) {
   var c = state.campanhas.filter(function (x) { return x.id === id; })[0];
   return c ? c.nome : '';
 }
 
+function fmtPct(rate) {
+  return rate == null ? '—' : (rate * 100).toFixed(1).replace('.', ',') + '%';
+}
+/* Seta de tendência: ▲/▼ com cor pelo significado (subir gasto é
+   ruim, subir venda/líquido é bom). */
+function trendHTML(d, upIsGood) {
+  if (!d || d.dir === 'flat') return '<span class="trend-flat">— igual</span>';
+  var good = (d.dir === 'up') === !!upIsGood;
+  return '<span class="' + (good ? 'trend-up' : 'trend-down') + '">' +
+    (d.dir === 'up' ? '▲' : '▼') + '</span>';
+}
+function gastoTxtByCurrency(byCurrency, gastoBRL, moedaPrincipal) {
+  var parts = CURRENCIES.filter(function (cur) { return byCurrency[cur]; })
+    .map(function (cur) { return fmtMoney(byCurrency[cur], cur); });
+  if (!parts.length) parts = [fmtMoney(0, moedaPrincipal || 'BRL')];
+  var txt = parts.join(' + ');
+  var onlyBRL = parts.length === 1 && byCurrency.BRL;
+  if (gastoBRL != null && !onlyBRL) txt += ' (≈ ' + fmtBRL(gastoBRL) + ')';
+  return txt;
+}
+
 function renderHome() {
   var cfg = state.config;
   var t = totals(state.vendas, cfg);
-  var adsBRL = adsTotalsBRL(state.campanhas);
+  var adsBRL = adsTotalsBRL(state.campanhas, state.adSpends);
   $('kpiVendasCount').textContent = t.count;
   $('kpiVendasGross').textContent = fmtBRL(t.gross);
   $('kpiTaxas').textContent = fmtBRL(t.fee);
@@ -836,10 +1246,6 @@ function renderHome() {
   $('kpiReservaPct').textContent = 'Reserva de imposto (' + cfg.taxPct + '%)';
   $('kpiReserva').textContent = fmtBRL(t.reserva);
   $('kpiLucro').textContent = fmtBRL(t.lucro);
-  /* Lucro e lucro após anúncios são TOTAIS: seguem a cor do dinheiro
-     (negativo vermelho, positivo verde) — auditoria UX V2. O lucro
-     após anúncios é o número que decide: ganha a classe hero
-     (maior que os demais KPIs) — auditoria UX V4. */
   $('kpiLucro').className = 'kpi-value' +
     (moneyClass(t.lucro) ? ' ' + moneyClass(t.lucro) : '');
   $('kpiAds').textContent = fmtBRL(adsBRL);
@@ -848,9 +1254,27 @@ function renderHome() {
     (moneyClass(t.lucro - adsBRL) ? ' ' + moneyClass(t.lucro - adsBRL) : '');
   $('expCount').textContent = t.count === 1
     ? '1 venda registrada' : t.count + ' vendas registradas';
+  /* Bump / ticket / líquido por venda + linha própria de reembolsos */
+  var bs = bumpStats(state.vendas, cfg);
+  var bumpEl = $('bumpLine');
+  if (bumpEl) bumpEl.textContent = t.count
+    ? 'Order bump: ' + bs.bumps + ' de ' + bs.sales + ' vendas (' + fmtPct(bs.bumpRate) +
+      ') · ticket médio ' + fmtBRL(bs.ticketMedio) +
+      ' · líquido por venda ' + fmtBRL(bs.liquidoPorVenda) +
+      ' · lucro por venda ' + fmtBRL(bs.lucroPorVenda)
+    : 'Order bump, ticket médio e líquido por venda aparecem aqui na primeira venda.';
+  var refEl = $('refundLine');
+  if (refEl) refEl.textContent = t.refundCount
+    ? '↩️ Reembolsos: ' + t.refundCount + ' venda(s), ' + fmtBRL(t.refundGross) +
+      ' bruto — fora dos totais acima.'
+    : '';
+
+  renderWidgets(t, adsBRL);
+  renderWeekCompare();
+  renderPayout();
 
   /* Por produto */
-  var prods = productSummaries(state.vendas, state.campanhas, cfg);
+  var prods = productSummaries(state.vendas, state.campanhas, cfg, state.adSpends);
   $('byProduct').innerHTML = prods.length ? prods.map(function (p) {
     return '<div class="card subcard"><div class="cardtitle">' + esc(p.product) + '</div>' +
       '<div class="grid2">' +
@@ -860,9 +1284,11 @@ function renderHome() {
       '</div><div class="highlight">Lucro após anúncios: <strong>' + fmtBRL(p.lucroAposAnuncios) + '</strong></div></div>';
   }).join('') : '<p class="muted">Nenhum produto com vendas ainda.</p>';
 
+  renderProductPlatform();
+
   /* Por campanha (maiores gastos primeiro; sem conversão vão por último) */
   var camps = state.campanhas.map(function (c) {
-    return { c: c, m: campaignMetrics(c, state.vendas, cfg) };
+    return { c: c, m: campaignMetrics(c, state.vendas, cfg, state.adSpends) };
   }).sort(function (a, b) {
     var ga = a.m.gastoBRL == null ? -1 : a.m.gastoBRL;
     var gb = b.m.gastoBRL == null ? -1 : b.m.gastoBRL;
@@ -891,36 +1317,268 @@ function renderHome() {
   }).join('') : '<p class="muted">Nenhuma venda ainda. Quando a primeira sair, ela aparece aqui.</p>';
 }
 
+/* Cards-widget da Início (hoje / por campanha / líquido do mês):
+   número grande, toque abre o detalhe. */
+function renderWidgets(t, adsBRL) {
+  var host = $('widgetCards');
+  if (!host) return;
+  var cfg = state.config, today = todayISO(), mes = today.slice(0, 7);
+  var vendasHoje = activeSales(state.vendas).filter(function (v) { return v.date === today; });
+  var tHoje = totals(vendasHoje, cfg);
+  var gastoHoje = 0, gastoHojeSemConv = 0;
+  state.campanhas.forEach(function (c) {
+    var ins = campaignInsights(c, state.vendas, state.adSpends, cfg, today);
+    if (ins.breakEven.gastoHojeBRL != null) gastoHoje += ins.breakEven.gastoHojeBRL;
+  });
+  var doMes = state.vendas.filter(function (v) {
+    return String(v.date || '').slice(0, 7) === mes;
+  });
+  var tMes = totals(doMes, cfg);
+
+  function widget(id, label, value, valueClass, sub, detail) {
+    var open = openWidget === id;
+    return '<div class="widget" data-widget="' + id + '" role="button">' +
+      '<div class="wlabel">' + label + '</div>' +
+      '<div class="wvalue' + (valueClass ? ' ' + valueClass : '') + '">' + value + '</div>' +
+      '<div class="wsub">' + sub + '</div>' +
+      (open ? '<div class="widget-detail">' + detail + '</div>' : '') +
+      '<div class="whint">' + (open ? 'toque para fechar ▴' : 'toque para detalhar ▾') + '</div></div>';
+  }
+  var detalheHoje = '<div class="grid2">' +
+    miniKPI(tHoje.count + '', 'vendas hoje') +
+    miniKPI(fmtBRL(tHoje.gross), 'bruto hoje') +
+    miniKPI(fmtBRL(tHoje.netPlataforma), 'líquido hoje') +
+    miniKPI(fmtBRL(gastoHoje), 'anúncio hoje (R$)') + '</div>' +
+    '<p class="muted">Gasto de anúncio de hoje soma os lançamentos do dia de todas as campanhas, convertidos pela taxa declarada em cada campanha. O detalhe por campanha nunca é somado — fica no card de cada uma.</p>';
+  var detalheCamp = state.campanhas.length ? state.campanhas.map(function (c) {
+    var ins = campaignInsights(c, state.vendas, state.adSpends, cfg, today);
+    return '<div class="rowitem"><div class="rowmain"><div class="rowtitle">' + esc(c.nome) + '</div>' +
+      '<div class="rowsub">gastou ' + esc(gastoTxtByCurrency(ins.metrics.gastoByCurrency, ins.metrics.gastoBRL, c.moeda)) +
+      ' · vendeu ' + fmtBRL(ins.metrics.receitaBruta) + ' (' + ins.metrics.numVendas + ' venda(s))</div></div>' +
+      '<div class="rowside"><div class="rowvalue">' +
+      (ins.sobrou != null ? fmtBRL(ins.sobrou) : '—') + '</div>' +
+      '<div class="rowsub">sobrou</div></div></div>';
+  }).join('') : '<p class="muted">Nenhuma campanha ainda.</p>';
+  var detalheMes = '<div class="grid2">' +
+    miniKPI(tMes.count + '', 'vendas no mês') +
+    miniKPI(fmtBRL(tMes.gross), 'bruto no mês') +
+    miniKPI(fmtBRL(tMes.fee), 'taxas no mês') +
+    miniKPI(fmtBRL(tMes.reserva), 'reserva (' + cfg.taxPct + '%)') +
+    miniKPI(fmtBRL(tMes.lucro), 'lucro no mês') +
+    miniKPI(fmtBRL(adsBRL), 'anúncios (total)') + '</div>';
+
+  host.innerHTML =
+    widget('hoje', 'Hoje · ' + fmtDateBR(today),
+      fmtBRL(tHoje.lucro - gastoHoje), moneyClass(tHoje.lucro - gastoHoje),
+      tHoje.count + ' venda(s) · lucro ' + fmtBRL(tHoje.lucro) +
+        ' − anúncio de hoje ' + fmtBRL(gastoHoje), detalheHoje) +
+    widget('campanhas', 'Por campanha · sobrou (lucro − anúncio)',
+      state.campanhas.length + (state.campanhas.length === 1 ? ' campanha' : ' campanhas'), '',
+      'Cada campanha na sua conta — nunca somadas.', detalheCamp) +
+    widget('mes', 'Líquido do mês · ' + mes.slice(5) + '/' + mes.slice(0, 4),
+      fmtBRL(tMes.netPlataforma), moneyClass(tMes.netPlataforma),
+      tMes.count + ' venda(s) · lucro do mês ' + fmtBRL(tMes.lucro), detalheMes);
+}
+
+function renderWeekCompare() {
+  var host = $('weekCompare');
+  if (!host) return;
+  var w = weekCompare(state.vendas, state.campanhas, state.adSpends, state.config, todayISO());
+  function row(label, d, fmt, upIsGood) {
+    return '<div class="rowitem"><div class="rowmain"><div class="rowtitle">' + label + '</div>' +
+      '<div class="rowsub">semana anterior: ' + fmt(d.anterior) + '</div></div>' +
+      '<div class="rowside"><div class="rowvalue">' + trendHTML(d, upIsGood) + ' ' + fmt(d.atual) + '</div>' +
+      '<div class="rowsub">' + (d.diff > 0 ? '+' : '') + fmt(d.diff) + '</div></div></div>';
+  }
+  host.innerHTML =
+    '<p class="muted">' + fmtDateBR(w.curStart) + ' a ' + fmtDateBR(w.curEnd) +
+    ' × ' + fmtDateBR(w.prevStart) + ' a ' + fmtDateBR(w.prevEnd) + '</p>' +
+    row('Vendas', w.vendas, function (n) { return n + ''; }, true) +
+    row('Líquido da plataforma', w.liquido, fmtBRL, true) +
+    row('Gasto em anúncios (R$)', w.gasto, fmtBRL, false) +
+    (w.gastoSemConversao
+      ? '<p class="muted">' + w.gastoSemConversao + ' lançamento(s) sem taxa de conversão ficaram fora do gasto em R$.</p>' : '');
+}
+
+function renderPayout() {
+  var host = $('payoutList');
+  if (!host) return;
+  var cal = payoutCalendar(state.vendas, state.config, todayISO());
+  if (!cal.items.length) {
+    host.innerHTML = '<p class="muted">Nenhuma venda ainda. Quando vender, aqui aparece quando o Pix libera e quanto está a caminho.</p>';
+    return;
+  }
+  host.innerHTML =
+    '<div class="highlight">A caminho: <strong>' + fmtBRL(cal.upcomingTotal) + '</strong>' +
+    ' · já liberado: ' + fmtBRL(cal.releasedTotal) + '</div>' +
+    (cal.upcoming.length ? cal.upcoming.map(function (i) {
+      return '<div class="rowitem"><div class="rowmain">' +
+        '<div class="rowtitle">' + esc(i.product) + '</div>' +
+        '<div class="rowsub">' + esc(CHANNELS[i.channel] || i.channel) + ' · venda ' +
+        fmtDateBR(i.date) + ' · libera em ' + i.payoutDays + ' dia(s)</div></div>' +
+        '<div class="rowside"><div class="rowvalue">' + fmtBRL(i.netPlataforma) + '</div>' +
+        '<div class="rowsub">' + fmtDateBR(i.releaseDate) + '</div></div></div>';
+    }).join('') : '<p class="muted">Nada a caminho — tudo já liberou.</p>');
+}
+
+/* Gráfico de quantidade por produto, separado por plataforma. */
+function renderProductPlatform() {
+  var host = $('byProductPlatform');
+  if (!host) return;
+  var list = productPlatformCounts(state.vendas);
+  if (!list.length) {
+    host.innerHTML = '<p class="muted">Sem vendas ainda — o gráfico por plataforma aparece na primeira venda.</p>';
+    return;
+  }
+  host.innerHTML = list.map(function (p) {
+    var max = 0;
+    CHANNEL_KEYS.forEach(function (ch) { max = Math.max(max, p.byChannel[ch] || 0); });
+    var cols = CHANNEL_KEYS.map(function (ch) {
+      var n = p.byChannel[ch] || 0;
+      var h = max > 0 ? Math.max(4, Math.round(n / max * 100)) : 4;
+      return '<div class="mc-col"><div class="barvalue" style="position:static">' + n + '</div>' +
+        '<div class="mc-bar plat" style="height:' + h + '%"></div>' +
+        '<div class="mc-label">' + esc(CHANNELS[ch]) + '</div></div>';
+    }).join('');
+    return '<div class="card subcard"><div class="cardtitle">' + esc(p.product) + '</div>' +
+      '<div class="rowsub">' + p.total + ' venda(s) no total</div>' +
+      '<div class="minichart"><div class="mc-bars">' + cols + '</div>' +
+      '<div class="mc-legend">Quantidade de vendas em cada plataforma.</div></div></div>';
+  }).join('');
+}
+
 function miniKPI(value, label) {
   return '<div class="minikpi"><div class="minikpi-value">' + esc(value) + '</div>' +
     '<div class="minikpi-label">' + esc(label) + '</div></div>';
 }
 
+function funnelHTML(f) {
+  function step(value, label) {
+    return '<div class="fstep"><div class="fvalue">' +
+      (value == null ? 'sem medição' : value) + '</div>' +
+      '<div class="flabel">' + label + '</div></div>';
+  }
+  function conv(a, b) {
+    return (a != null && b != null && a > 0)
+      ? ' <span class="muted">(' + fmtPct(b / a) + ')</span>' : '';
+  }
+  return '<div class="funnel">' + step(f.clicks, 'cliques') +
+    '<span class="farrow">→</span>' + step(f.checkouts, 'checkouts') +
+    '<span class="farrow">→</span>' + step(f.sales, 'vendas') + '</div>' +
+    '<p class="muted">Funil: clique→checkout' + conv(f.clicks, f.checkouts) +
+    ' · checkout→venda' + conv(f.checkouts, f.sales) +
+    ' · clique→venda' + conv(f.clicks, f.sales) + '.</p>';
+}
+function campaignChartsHTML(ins) {
+  var days = ins.series.slice(-14);
+  if (!days.length) return '';
+  var maxSpend = 0, maxSales = 0, maxCpa = 0;
+  days.forEach(function (d) {
+    if (d.spendBRL != null) maxSpend = Math.max(maxSpend, d.spendBRL);
+    maxSales = Math.max(maxSales, d.sales);
+    if (d.cpa != null) maxCpa = Math.max(maxCpa, d.cpa);
+  });
+  var cols = days.map(function (d) {
+    var hs = (d.spendBRL != null && maxSpend > 0)
+      ? Math.max(4, Math.round(d.spendBRL / maxSpend * 100)) : 4;
+    var hv = maxSales > 0 ? Math.max(4, Math.round(d.sales / maxSales * 100)) : 4;
+    return '<div class="mc-col"><div class="mc-pair">' +
+      '<div class="mc-bar" style="height:' + hs + '%"></div>' +
+      '<div class="mc-bar sales" style="height:' + hv + '%"></div></div>' +
+      '<div class="mc-label">' + d.date.slice(8) + '/' + d.date.slice(5, 7) + '</div></div>';
+  }).join('');
+  var html = '<div class="minichart"><div class="mc-title">Gasto × vendas por dia</div>' +
+    '<div class="mc-bars">' + cols + '</div>' +
+    '<div class="mc-legend">Laranja = gasto do dia (R$) · creme = vendas do dia.</div></div>';
+  if (maxCpa > 0) {
+    var cpaCols = days.map(function (d) {
+      var h = d.cpa != null ? Math.max(4, Math.round(d.cpa / maxCpa * 100)) : 4;
+      return '<div class="mc-col"><div class="mc-bar cpa" style="height:' + h + '%"></div>' +
+        '<div class="mc-label">' + d.date.slice(8) + '/' + d.date.slice(5, 7) + '</div></div>';
+    }).join('');
+    html += '<div class="minichart"><div class="mc-title">CPA por dia (R$ por venda)</div>' +
+      '<div class="mc-bars">' + cpaCols + '</div>' +
+      '<div class="mc-legend">Dia sem venda não tem CPA — a barra fica mínima.</div></div>';
+  }
+  return html;
+}
+
 function campaignCardHTML(c, m) {
-  var gastoTxt = fmtMoney(m.gastoOriginalCents, c.moeda) +
-    (m.gastoBRL != null && c.moeda !== 'BRL' ? ' (≈ ' + fmtBRL(m.gastoBRL) + ')' : '');
+  var ins = campaignInsights(c, state.vendas, state.adSpends, state.config, todayISO());
+  m = ins.metrics;
+  var gastoTxt = gastoTxtByCurrency(m.gastoByCurrency, m.gastoBRL, c.moeda);
   var period = fmtDateBR(c.inicio) + (c.fim ? ' → ' + fmtDateBR(c.fim) : ' → …');
+  var rateTxt = (c.moeda !== 'BRL' && typeof c.rateToBRL === 'number' && c.rateToBRL > 0)
+    ? '<div class="rowsub">Conversão declarada: 1 ' + (c.moeda === 'USD' ? 'US$' : '¥') +
+      ' = R$ ' + String(c.rateToBRL).replace('.', ',') + '</div>' : '';
+  var be = ins.breakEven;
+  var beTxt = be.gastoHojeBRL == null
+    ? 'Hoje: sem lançamento de gasto ainda.'
+    : 'Hoje gastou ' + fmtBRL(be.gastoHojeBRL) + ' em anúncio — ' +
+      (be.brutoEstimado != null
+        ? 'precisa vender ≈ ' + fmtBRL(be.brutoEstimado) + ' em bruto (estimativa pela margem média) pra cobrir o anúncio.'
+        : 'precisa de ' + fmtBRL(be.lucroNecessario) + ' de lucro pra cobrir o anúncio.') +
+      ' Vendas de hoje: ' + be.vendasHoje + ' · lucro de hoje: ' + fmtBRL(be.lucroHoje) + '.';
   return '<div class="card subcard"><div class="cardtitle">✦ ' + esc(c.nome) + '</div>' +
-    '<div class="rowsub">' + esc(c.produto) + ' · ' + period + '</div>' +
+    '<div class="rowsub">' + esc(c.produto) + ' · ' + period + '</div>' + rateTxt +
     '<div class="grid2">' +
-    miniKPI(gastoTxt, 'gasto') +
-    miniKPI(m.numVendas + '', 'vendas atribuídas') +
-    miniKPI(fmtBRL(m.receitaBruta), 'receita') +
-    miniKPI(m.cac != null ? fmtBRL(m.cac) : '—', 'CAC') +
+    miniKPI(gastoTxt, 'gastou') +
+    miniKPI(fmtBRL(m.receitaBruta), 'vendeu (bruto, ' + m.numVendas + ' venda(s))') +
+    miniKPI(m.resultado != null ? fmtBRL(m.resultado) : '—', 'sobrou (lucro − anúncio)') +
+    miniKPI(ins.cpa != null ? fmtBRL(ins.cpa) : '—', 'CPA (gasto ÷ vendas)') +
+    miniKPI(ins.margem != null ? fmtBRL(ins.margem) : '—',
+      'margem: líquido médio por venda' + (ins.margemFonte === 'geral' ? ' (média geral)' : '')) +
     miniKPI(m.roas != null ? m.roas.toFixed(2).replace('.', ',') + '×' : '—', 'ROAS') +
-    miniKPI(m.resultado != null ? fmtBRL(m.resultado) : '—', 'resultado (lucro − gasto)') +
     '</div>' +
-    (m.gastoBRL == null ? '<p class="muted">Sem taxa de conversão para R$ — CAC, ROAS e resultado ficam indisponíveis; o gasto aparece na moeda original.</p>' : '') +
+    (m.numReembolsos ? '<p class="muted">↩️ ' + m.numReembolsos + ' reembolso(s) nesta campanha — fora das vendas acima.</p>' : '') +
+    '<p class="muted mt">' + esc(beTxt) + '</p>' +
+    (ins.alertaCPA
+      ? '<div class="alertline">⚠️ CPA acima da margem 2 dias seguidos (' +
+        ins.alertaDias.map(fmtDateBR).join(' e ') + '): cada venda está custando mais do que sobra dela. Vale pausar ou ajustar a campanha.</div>'
+      : '') +
+    funnelHTML(ins.funnel) +
+    campaignChartsHTML(ins) +
+    (m.gastoBRL == null ? '<p class="muted">Sem taxa de conversão para R$ — CPA, ROAS e sobrou ficam indisponíveis; o gasto aparece na moeda original. Declare a taxa na campanha para converter.</p>' : '') +
     '</div>';
 }
 
 function renderAnuncios() {
   $('unattributedLine').textContent = 'Vendas sem atribuição: ' + unattributedCount(state.vendas);
+  var sel = $('gCampaign');
+  if (sel) {
+    var cur = sel.value;
+    sel.innerHTML = state.campanhas.length
+      ? state.campanhas.map(function (c) {
+          return '<option value="' + esc(c.id) + '">' + esc(c.nome) + '</option>';
+        }).join('')
+      : '<option value="">Crie uma campanha primeiro</option>';
+    if (state.campanhas.some(function (c) { return c.id === cur; })) sel.value = cur;
+  }
+  var listHost = $('adSpendList');
+  if (listHost) {
+    var entries = dedupeAdSpends(state.adSpends).slice().sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+      return a.id < b.id ? 1 : -1;
+    }).slice(0, 30);
+    listHost.innerHTML = entries.length
+      ? '<h2 class="sectitle">Lançamentos recentes</h2>' + entries.map(function (a) {
+          return '<div class="rowitem"><div class="rowmain">' +
+            '<div class="rowtitle">' + esc(campaignName(a.campaignId) || a.campaignId) + '</div>' +
+            '<div class="rowsub">' + fmtDateBR(a.date) + ' · ' +
+            (a.source === 'meta-auto' ? 'automático (Meta)' : 'manual') +
+            (a.clicks != null ? ' · ' + a.clicks + ' cliques' : ' · cliques sem medição') +
+            (a.checkouts != null ? ' · ' + a.checkouts + ' checkouts' : '') +
+            (a.note ? ' · ' + esc(a.note) : '') + '</div></div>' +
+            '<div class="rowside"><div class="rowvalue">' + fmtMoney(a.amountCents, a.currency) + '</div>' +
+            '<button class="del" type="button" data-del-gasto="' + esc(a.id) + '">apagar</button></div></div>';
+        }).join('')
+      : '<p class="muted">Nenhum lançamento diário ainda.</p>';
+  }
   var list = state.campanhas.slice().sort(function (a, b) {
     return a.inicio < b.inicio ? 1 : -1;
   });
   $('campaignList').innerHTML = list.length ? list.map(function (c) {
-    var m = campaignMetrics(c, state.vendas, state.config);
+    var m = campaignMetrics(c, state.vendas, state.config, state.adSpends);
     return campaignCardHTML(c, m) +
       '<div class="rowactions"><button class="del" type="button" data-del-campanha="' + esc(c.id) + '">apagar campanha</button></div>';
   }).join('') : '<p class="muted">Nenhuma campanha registrada.</p>';
@@ -933,6 +1591,8 @@ function saleRowHTML(v, withDelete) {
       '<div class="rowtitle">' + esc(v.product) + '</div>' +
       '<div class="rowsub">' + fmtDateBR(v.date) + ' · ' + esc(CHANNELS[v.channel] || v.channel) +
         (v.origin === 'import' ? ' · importada' : '') +
+        (v.isBump ? ' · order bump' : '') +
+        (isRefunded(v) ? ' · ↩️ reembolsada' : '') +
         (v.campaignId ? ' · ✦ ' + esc(campaignName(v.campaignId)) : '') + '</div>' +
       '<div class="rowmath">' + fmtBRL(b.gross) + ' → líquido ' + fmtBRL(b.netPlataforma) +
         ' → lucro ' + fmtBRL(b.lucro) + '</div>' +
@@ -989,6 +1649,9 @@ function fillConfigForm() {
   $('cEduzzPct').value = c.fees.eduzz.pct;
   $('cEduzzFixed').value = c.fees.eduzz.fixed;
   $('cSaqueFee').value = c.saqueFee;
+  if ($('cPayoutKiwify')) $('cPayoutKiwify').value = c.payoutDays.kiwify;
+  if ($('cPayoutHotmart')) $('cPayoutHotmart').value = c.payoutDays.hotmart;
+  if ($('cPayoutEduzz')) $('cPayoutEduzz').value = c.payoutDays.eduzz;
 }
 
 function renderAll() {
@@ -1028,6 +1691,8 @@ function startEditVenda(v) {
   $('vProduct').value = v.product;
   $('vChannel').value = v.channel;
   $('vGross').value = v.gross;
+  if ($('vStatus')) $('vStatus').value = isRefunded(v) ? 'reembolsada' : 'aprovada';
+  if ($('vIsBump')) $('vIsBump').checked = !!v.isBump;
   refreshCampaignOptions(v.campaignId || '');
   $('btnAddVenda').textContent = 'Salvar alterações';
   $('editNote').classList.remove('hidden');
@@ -1040,6 +1705,8 @@ function cancelEditVenda() {
   $('editNote').classList.add('hidden');
   $('vProduct').value = DEFAULT_PRODUCT;
   $('vGross').value = 47;
+  if ($('vStatus')) $('vStatus').value = 'aprovada';
+  if ($('vIsBump')) $('vIsBump').checked = false;
   refreshCampaignOptions('');
 }
 
@@ -1066,7 +1733,10 @@ function bindEvents() {
       product: $('vProduct').value.trim() || DEFAULT_PRODUCT,
       channel: $('vChannel').value,
       gross: gross,
-      campaignId: $('vCampaign').value || null
+      campaignId: $('vCampaign').value || null,
+      isBump: !!($('vIsBump') && $('vIsBump').checked),
+      status: ($('vStatus') && $('vStatus').value === 'reembolsada')
+        ? 'reembolsada' : 'aprovada'
     };
     if (editingVendaId) {
       state.vendas = state.vendas.map(function (v) {
@@ -1103,6 +1773,36 @@ function bindEvents() {
     }));
     saveState(); renderAll();
     $('aNome').value = ''; $('aGasto').value = ''; $('aRate').value = ''; $('aFim').value = '';
+  });
+
+  /* Gasto de anúncio do dia (manual): trava campanha+data+fonte —
+     lançar de novo atualiza, nunca duplica. */
+  if ($('gDate')) $('gDate').value = todayISO();
+  var btnGasto = $('btnAddGastoDia');
+  if (btnGasto) btnGasto.addEventListener('click', function () {
+    var campaignId = $('gCampaign').value;
+    if (!campaignId) { alert('Crie uma campanha primeiro, depois lance o gasto do dia.'); return; }
+    var amount = numVal('gAmount');
+    if (!isFinite(amount) || amount < 0) { alert('Informe o gasto do dia (pode ser 0).'); return; }
+    var clicks = $('gClicks').value === '' ? null : numVal('gClicks');
+    var checkouts = $('gCheckouts').value === '' ? null : numVal('gCheckouts');
+    var res = upsertAdSpend(state.adSpends, {
+      id: newId(),
+      campaignId: campaignId,
+      date: $('gDate').value || todayISO(),
+      amountCents: Math.round(amount * 100),
+      currency: $('gCurrency').value,
+      clicks: clicks != null && isFinite(clicks) ? clicks : null,
+      checkouts: checkouts != null && isFinite(checkouts) ? checkouts : null,
+      source: 'manual',
+      note: $('gNote').value.trim()
+    });
+    state.adSpends = res.list;
+    saveState(); renderAll();
+    var el = $('gastoDiaResult');
+    if (el) el.textContent = res.action === 'updated'
+      ? '✔️ Gasto do dia atualizado (já existia lançamento manual desta campanha nesta data — nada foi duplicado).'
+      : '✔️ Gasto do dia lançado.';
   });
 
   /* Importação do relatório da plataforma (CSV) */
@@ -1159,6 +1859,20 @@ function bindEvents() {
   document.addEventListener('click', function (ev) {
     var t = ev.target;
     if (!t || !t.getAttribute) return;
+    var widgetEl = t.closest ? t.closest('[data-widget]') : null;
+    if (widgetEl) {
+      var wid = widgetEl.getAttribute('data-widget');
+      openWidget = openWidget === wid ? null : wid;
+      renderHome();
+      return;
+    }
+    var dg = t.getAttribute('data-del-gasto');
+    if (dg) {
+      if (!confirm('Apagar este lançamento de gasto? Não dá para desfazer.')) return;
+      state.adSpends = state.adSpends.filter(function (a) { return a.id !== dg; });
+      saveState(); renderAll();
+      return;
+    }
     var bar = t.getAttribute('data-bar-month') ||
       (t.parentNode && t.parentNode.getAttribute ? t.parentNode.getAttribute('data-bar-month') : null);
     if (bar) {
@@ -1192,8 +1906,9 @@ function bindEvents() {
       state.saques = state.saques.filter(function (s) { return s.id !== ds; });
     }
     else if (dc) {
-      if (!confirm('Apagar esta campanha? As vendas atribuídas a ela ficam sem campanha. Não dá para desfazer.')) return;
+      if (!confirm('Apagar esta campanha? As vendas atribuídas a ela ficam sem campanha e os lançamentos diários de gasto dela são apagados. Não dá para desfazer.')) return;
       state.campanhas = state.campanhas.filter(function (c) { return c.id !== dc; });
+      state.adSpends = state.adSpends.filter(function (a) { return a.campaignId !== dc; });
       state.vendas = state.vendas.map(function (v) {
         return v.campaignId === dc ? Object.assign({}, v, { campaignId: null }) : v;
       });
@@ -1211,7 +1926,12 @@ function bindEvents() {
         hotmart: { pct: numVal('cHotmartPct'), fixed: numVal('cHotmartFixed') },
         eduzz: { pct: numVal('cEduzzPct'), fixed: numVal('cEduzzFixed') }
       },
-      saqueFee: numVal('cSaqueFee')
+      saqueFee: numVal('cSaqueFee'),
+      payoutDays: {
+        kiwify: $('cPayoutKiwify') ? numVal('cPayoutKiwify') : state.config.payoutDays.kiwify,
+        hotmart: $('cPayoutHotmart') ? numVal('cPayoutHotmart') : state.config.payoutDays.hotmart,
+        eduzz: $('cPayoutEduzz') ? numVal('cPayoutEduzz') : state.config.payoutDays.eduzz
+      }
     });
     saveState(); fillConfigForm();
     $('sFee').value = state.config.saqueFee;
@@ -1410,7 +2130,8 @@ function driveDownload() {
     if (r.updatedAt) localStorage.setItem('ven-driveRemoteAt', String(r.updatedAt));
     driveRenderSync();
     renderAll();
-    driveSetStatus('✔️ Baixado da nuvem: ' + res.added + ' novo(s) juntado(s). Nada foi apagado.');
+    driveSetStatus('✔️ Baixado da nuvem: ' + res.added + ' novo(s) juntado(s), ' +
+      (res.updated || 0) + ' lançamento(s) de anúncio atualizado(s). Nada foi apagado.');
   }).catch(function (e) {
     driveSetStatus('');
     driveErrorAlert(e);
@@ -1453,12 +2174,12 @@ function autoSyncApply(data) {
   autoSyncApplyingRemote = true;
   try {
     var res = mergeCloudDownload(state, data);
-    if (res.added > 0) {
+    if (res.added > 0 || res.updated > 0) {
       state = res.state;
       saveState();
       renderAll();
     }
-    return res.added > 0;
+    return res.added > 0 || res.updated > 0;
   } finally { autoSyncApplyingRemote = false; }
 }
 /* Baixa e junta. Resolve true se algo entrou. Silencioso. */
@@ -1597,6 +2318,15 @@ if (typeof module !== 'undefined' && module.exports) {
     buildResumo: buildResumo, mergeCloudDownload: mergeCloudDownload,
     shouldBlockUpload: shouldBlockUpload,
     moneyClass: moneyClass, excelSheets: excelSheets, buildXlsx: buildXlsx,
-    mergeImport: mergeImport, renderVersionFooter: renderVersionFooter
+    mergeImport: mergeImport, renderVersionFooter: renderVersionFooter,
+    isRefunded: isRefunded, activeSales: activeSales,
+    sanitizeAdSpend: sanitizeAdSpend, adSpendKey: adSpendKey,
+    upsertAdSpend: upsertAdSpend, dedupeAdSpends: dedupeAdSpends,
+    campaignAdSpends: campaignAdSpends, adSpendBRL: adSpendBRL,
+    campaignSpend: campaignSpend, addDaysISO: addDaysISO,
+    campaignDailySeries: campaignDailySeries,
+    campaignInsights: campaignInsights, bumpStats: bumpStats,
+    payoutCalendar: payoutCalendar, weekCompare: weekCompare,
+    productPlatformCounts: productPlatformCounts
   };
 }
