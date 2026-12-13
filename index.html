@@ -13,6 +13,7 @@
 <body>
 <header class="topbar">
   <div class="brand">✦ Salro Vendas</div>
+  <span id="syncPill" class="sync-pill off">☁️ nuvem não ligada</span>
 </header>
 
 <main>
@@ -364,7 +365,7 @@
 
     <div class="card">
       <h2>☁️ Nuvem (Google Drive)</h2>
-      <p class="muted">Backup na sua conta Google, pela mesma ponte dos outros apps Salro: um script guarda o backup no Drive e a Salro Central lê dele. O link e a chave ficam salvos só neste aparelho — nunca entram no backup. Enviar tem trava de segurança: se a nuvem tiver mais vendas que este aparelho, o app pede confirmação antes de sobrescrever. Com link e chave salvos, o app também sincroniza sozinho: baixa e junta ao abrir e envia a cada lançamento, sem você precisar tocar nos botões.</p>
+      <p class="muted">Backup na sua conta Google, pela mesma ponte dos outros apps Salro: um script guarda o backup no Drive e a Salro Central lê dele. O link e a chave ficam salvos só neste aparelho — nunca entram no backup. Enviar tem trava de segurança: se a nuvem tiver mais vendas que este aparelho, o app pede confirmação antes de sobrescrever. Com link e chave salvos, o app também sincroniza sozinho: baixa e junta ao abrir e ao voltar pra ele, e envia a cada lançamento, sem você precisar tocar nos botões. O selo ☁️ no topo mostra o estado: <strong>sincronizado</strong> com a hora, <strong>pendente</strong> quando há lançamento ainda não confirmado na nuvem (ele tenta de novo sozinho) e <strong>nuvem não ligada</strong> quando falta link ou chave.</p>
       <div class="field">
         <label for="driveUrl">Link do script</label>
         <input id="driveUrl" type="url" placeholder="Cole o link do script (termina em /exec)">

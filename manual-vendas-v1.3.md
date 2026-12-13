@@ -57,3 +57,10 @@ Arquivo pronto para importar: `lancamentos-iniciais-v1.3.json` (Ajustes → Back
 ## O que NÃO entrou (continua no backlog)
 - Base de clientes (nasce na primeira venda real).
 - Conciliação completa estilo iuli (Fase 2, multiplataforma).
+
+## Sincronização automática (v1.3.1)
+
+- **Ao abrir e ao voltar pro app:** baixa da nuvem e junta por id — só acrescenta/atualiza lançamento de anúncio, nunca apaga o que está no aparelho.
+- **Ao lançar ou mudar qualquer coisa:** envia o backup sozinho alguns segundos depois (agrupa lançamentos seguidos); ao sair do app, a subida pendente acontece na hora.
+- **Selo ☁️ no topo (todas as telas):** "sincronizado · hora" quando está tudo confirmado; "pendente" quando há lançamento ainda não confirmado na nuvem — a pendência fica guardada e o app tenta de novo sozinho (ao reabrir, ao voltar e a cada 30 segundos com o app aberto); "nuvem não ligada" quando falta link ou chave em Ajustes → Nuvem.
+- Os botões manuais de enviar/baixar continuam funcionando do mesmo jeito, com a trava contra sobrescrever backup maior.

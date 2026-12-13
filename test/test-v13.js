@@ -136,7 +136,7 @@ window.eval(js);
 const doc = window.document;
 const click = el => el.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
 
-check('DOM: rodapé 1.3', doc.querySelector('.app-version').textContent, 'Salro Vendas · versão 1.3');
+check('DOM: rodapé 1.3', doc.querySelector('.app-version').textContent, 'Salro Vendas · versão 1.3.1');
 check('DOM: funil sem medição na tela', doc.getElementById('byCampaign').textContent.includes('sem medição'), true);
 check('DOM: alerta CPA na tela', doc.getElementById('byCampaign').textContent.includes('CPA acima da margem 2 dias seguidos'), true);
 check('DOM: break-even na tela', doc.getElementById('byCampaign').textContent.includes('pra cobrir o anúncio'), true);

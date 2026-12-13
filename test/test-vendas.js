@@ -211,7 +211,7 @@ check('barras: lucro 2026-09', ml.filter(x => x.month === '2026-09')[0].lucro, 3
 /* ---- Versão: APP_VERSION × cache do SW ---- */
 const sw = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
 const cacheName = (sw.match(/salro-vendas-v[0-9-]+/) || [])[0];
-check('APP_VERSION', app.APP_VERSION, '1.3');
+check('APP_VERSION', app.APP_VERSION, '1.3.1');
 check('cache do sw bate com APP_VERSION', cacheName, 'salro-vendas-v' + app.APP_VERSION.replace(/\./g, '-'));
 
 /* ---- Rodapé de versão (DOM mínimo) ---- */
@@ -233,11 +233,11 @@ function fakeDoc() {
   };
 }
 const doc = fakeDoc();
-check('rodapé: texto', app.renderVersionFooter(doc), 'Salro Vendas · versão 1.3');
+check('rodapé: texto', app.renderVersionFooter(doc), 'Salro Vendas · versão 1.3.1');
 app.renderVersionFooter(doc);
 check('rodapé: não duplica no Início', doc.views['view-home'].children.length, 1);
 check('rodapé: não duplica nos Ajustes', doc.views['view-ajustes'].children.length, 1);
-check('rodapé: texto no elemento', doc.views['view-home'].children[0].textContent, 'Salro Vendas · versão 1.3');
+check('rodapé: texto no elemento', doc.views['view-home'].children[0].textContent, 'Salro Vendas · versão 1.3.1');
 
 /* ---- Nuvem: envelope do payload ---- */
 check('payload: app', payload.app, 'salro-vendas');
