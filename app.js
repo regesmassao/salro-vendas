@@ -17,7 +17,7 @@
 'use strict';
 
 /* ============ Constantes ============ */
-var APP_VERSION = '1.3';
+var APP_VERSION = '1.3.1';
 var LS_KEY = 'ven-state';
 var DEFAULT_PRODUCT = 'Miniguia — Chegada ao Japão sem perrengue';
 var CHANNELS = { kiwify: 'Kiwify', hotmart: 'Hotmart', eduzz: 'Eduzz' };
@@ -1191,7 +1191,12 @@ function saveState() {
   try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {}
   /* Sincronização automática (v1.2): toda gravação agenda a subida.
      scheduleAutoSync tem as próprias guardas (só agenda depois do
-     sync de abertura e nunca enquanto aplica a nuvem). */
+     sync de abertura e nunca enquanto aplica a nuvem).
+     v1.3.1: a pendência fica GRAVADA (ven-driveDirty) — se a subida
+     falhar ou o app fechar antes, o selo mostra "pendente" e a
+     próxima abertura/volta tenta de novo, sem depender de nova
+     gravação. */
+  if (typeof autoSyncMarkDirty === 'function') autoSyncMarkDirty();
   scheduleAutoSync();
 }
 
@@ -2020,9 +2025,43 @@ function driveFmtWhen(ts) {
 }
 function driveRenderSync() {
   var el = $('driveSync');
-  if (!el) return;
-  el.textContent = 'Envio: ' + driveFmtWhen(localStorage.getItem('ven-driveLastUp')) +
-    ' · Baixa: ' + driveFmtWhen(localStorage.getItem('ven-driveLastDown'));
+  if (el) {
+    el.textContent = 'Envio: ' + driveFmtWhen(localStorage.getItem('ven-driveLastUp')) +
+      ' · Baixa: ' + driveFmtWhen(localStorage.getItem('ven-driveLastDown'));
+  }
+  renderSyncPill();
+}
+/* Selo de sincronização no topo (v1.3.1): visível em todas as
+   telas — sincronizado com a hora, pendente, sincronizando ou
+   nuvem não ligada. Antes só havia os horários escondidos em
+   Ajustes, e uma subida que falhasse não aparecia em lugar nenhum. */
+function renderSyncPill() {
+  var pill = (typeof document !== 'undefined' && document.getElementById)
+    ? document.getElementById('syncPill') : null;
+  if (!pill) return;
+  if (!autoSyncConfigured()) {
+    pill.textContent = '☁️ nuvem não ligada';
+    pill.className = 'sync-pill off';
+    return;
+  }
+  if (autoSyncRunning || autoSyncPulling) {
+    pill.textContent = '☁️ sincronizando…';
+    pill.className = 'sync-pill busy';
+    return;
+  }
+  if (autoSyncIsDirty()) {
+    pill.textContent = autoSyncFailed
+      ? '⚠️ pendente — sem conexão, tento de novo'
+      : '☁️ pendente — enviando já já';
+    pill.className = 'sync-pill warn';
+    return;
+  }
+  var last = Math.max(Number(localStorage.getItem('ven-driveLastUp') || 0),
+    Number(localStorage.getItem('ven-driveLastDown') || 0));
+  pill.textContent = last > 0
+    ? '☁️ sincronizado · ' + new Date(last).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+    : '☁️ sincronizado';
+  pill.className = 'sync-pill ok';
 }
 function fillDriveForm() {
   var u = $('driveUrl'), k = $('driveKey');
@@ -2098,6 +2137,7 @@ function driveUpload(force) {
     }).then(function (w) {
       localStorage.setItem('ven-driveLastUp', String(Date.now()));
       if (w && w.updatedAt) localStorage.setItem('ven-driveRemoteAt', String(w.updatedAt));
+      autoSyncClearDirty(autoSyncDirtySeq);
       driveSetStatus('✔️ Backup enviado pra nuvem com ' + state.vendas.length +
         (state.vendas.length === 1 ? ' venda.' : ' vendas.'));
       driveRenderSync();
@@ -2160,7 +2200,30 @@ function driveDownload() {
 var autoSyncReady = false;        // true depois do sync de abertura
 var autoSyncApplyingRemote = false; // true enquanto aplica a nuvem
 var autoSyncRunning = false;
+var autoSyncPulling = false;
+var autoSyncFailed = false;       // última tentativa automática falhou
 var autoSyncTimer = null;
+var autoSyncRetryTimer = null;
+var autoSyncDirtySeq = 0;         // sobe a cada gravação local
+var autoSyncLastPullAt = 0;
+
+/* Pendência persistida (v1.3.1): ven-driveDirty = '1' enquanto há
+   mudança local ainda não confirmada na nuvem. */
+function autoSyncIsDirty() {
+  try { return localStorage.getItem('ven-driveDirty') === '1'; } catch (e) { return false; }
+}
+function autoSyncMarkDirty() {
+  if (!autoSyncReady || autoSyncApplyingRemote || !autoSyncConfigured()) return;
+  autoSyncDirtySeq++;
+  try { localStorage.setItem('ven-driveDirty', '1'); } catch (e) {}
+  renderSyncPill();
+}
+function autoSyncClearDirty(seq) {
+  /* Só limpa se nada novo foi gravado durante a subida. */
+  if (seq !== autoSyncDirtySeq) return;
+  try { localStorage.removeItem('ven-driveDirty'); } catch (e) {}
+  autoSyncFailed = false;
+}
 
 function autoSyncConfigured() {
   var c = driveConfig();
@@ -2184,21 +2247,38 @@ function autoSyncApply(data) {
 }
 /* Baixa e junta. Resolve true se algo entrou. Silencioso. */
 function autoSyncPull() {
-  if (!autoSyncConfigured()) return Promise.resolve(false);
+  if (!autoSyncConfigured() || autoSyncPulling) return Promise.resolve(false);
+  autoSyncPulling = true;
+  autoSyncLastPullAt = Date.now();
+  renderSyncPill();
   return driveFetchJson(driveApiUrl('read'), { method: 'GET' }).then(function (r) {
-    if (!r.exists || !autoSyncValidPayload(r.data)) return false;
+    autoSyncPulling = false;
+    if (!r.exists || !autoSyncValidPayload(r.data)) { driveRenderSync(); return false; }
     var changed = autoSyncApply(r.data);
     localStorage.setItem('ven-driveLastDown', String(Date.now()));
     if (r.updatedAt) localStorage.setItem('ven-driveRemoteAt', String(r.updatedAt));
     driveRenderSync();
     return changed;
-  }).catch(function () { return false; });
+  }).catch(function () {
+    autoSyncPulling = false;
+    if (autoSyncIsDirty()) autoSyncFailed = true;
+    renderSyncPill();
+    return false;
+  });
 }
 /* Sobe o estado atual, com a leitura de conferência antes. */
 function autoSyncPush() {
   if (!autoSyncConfigured() || autoSyncRunning) return Promise.resolve(false);
   autoSyncRunning = true;
-  var finish = function (ok) { autoSyncRunning = false; return ok; };
+  renderSyncPill();
+  var seq = autoSyncDirtySeq;
+  var finish = function (ok) {
+    autoSyncRunning = false;
+    if (ok) { autoSyncClearDirty(seq); }
+    else if (autoSyncIsDirty()) { autoSyncFailed = true; scheduleAutoSyncRetry(); }
+    renderSyncPill();
+    return ok;
+  };
   return driveFetchJson(driveApiUrl('read'), { method: 'GET' }).then(function (r) {
     if (r && r.exists && r.data && !autoSyncValidPayload(r.data)) {
       return finish(false); /* nuvem de outro app: não sobrescreve */
@@ -2225,6 +2305,26 @@ function scheduleAutoSync() {
     autoSyncTimer = null;
     autoSyncPush();
   }, 4000);
+  renderSyncPill();
+}
+/* Subida que falhou (sem rede, por exemplo) tenta de novo em 30s
+   com o app aberto — a pendência continua gravada e visível no
+   selo até confirmar. */
+function scheduleAutoSyncRetry() {
+  if (autoSyncRetryTimer) return;
+  autoSyncRetryTimer = setTimeout(function () {
+    autoSyncRetryTimer = null;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    if (autoSyncIsDirty()) autoSyncPush();
+  }, 30000);
+}
+/* Voltar pro app (v1.3.1): puxa a nuvem de novo — no máximo uma
+   vez por minuto. Se há pendência local, a subida já relê e junta
+   antes de postar, então ela tem prioridade. */
+function autoSyncOnReturn() {
+  if (!autoSyncReady || !autoSyncConfigured()) return;
+  if (autoSyncIsDirty()) { autoSyncPush(); return; }
+  if (Date.now() - autoSyncLastPullAt > 60000) autoSyncPull();
 }
 /* Sobe já, se houver subida agendada (app indo pro fundo). */
 function flushAutoSync() {
@@ -2236,9 +2336,13 @@ function flushAutoSync() {
 /* Abertura do app (e logo após salvar link+chave): baixa e junta,
    e só então libera as subidas automáticas. */
 function autoSyncOnOpen() {
-  if (!autoSyncConfigured()) { autoSyncReady = true; return Promise.resolve(false); }
+  if (!autoSyncConfigured()) { autoSyncReady = true; renderSyncPill(); return Promise.resolve(false); }
   return autoSyncPull().then(function (changed) {
     autoSyncReady = true;
+    renderSyncPill();
+    /* Pendência de uma sessão anterior (subida que falhou ou app
+       fechado antes): sobe agora, sem esperar nova gravação. */
+    if (autoSyncIsDirty()) autoSyncPush();
     return changed;
   });
 }
@@ -2285,7 +2389,10 @@ function init() {
      indo pro fundo com subida agendada → sobe na hora. */
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden') flushAutoSync();
+    else autoSyncOnReturn();
   });
+  window.addEventListener('focus', autoSyncOnReturn);
+  renderSyncPill();
   autoSyncOnOpen();
 }
 
