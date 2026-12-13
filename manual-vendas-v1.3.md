@@ -1,0 +1,59 @@
+# Salro Vendas — Manual v1.3
+
+> Atualizado na mesma versão do app (regra da casa). Rodapé do app: **Salro Vendas · versão 1.3**.
+> Para confirmar que a atualização chegou no iPhone: feche o app por completo (arraste para cima no seletor de apps) e abra de novo; confira o rodapé na Início ou em Ajustes.
+
+## O que mudou na v1.3
+
+### 1. Gasto de anúncio dia a dia, por campanha
+- Cada campanha tem lançamentos diários de gasto: data, valor, moeda, cliques e checkouts (opcionais).
+- **Trava de duplicado:** um lançamento por campanha + data + fonte. Lançar de novo no mesmo dia **atualiza** o valor — nunca duplica.
+- A Muse lança sozinha nos monitoramentos diários (fonte **automático (Meta)**), gravando na nuvem do Vendas; ao abrir o app, a sincronização baixa e junta sem apagar nada do aparelho.
+- Para lançar ou corrigir na mão: aba **Anúncios → Gasto de anúncio do dia** → escolha a campanha, a data e o valor → **Lançar gasto do dia**. Cliques/checkouts em branco = **sem medição** (o app nunca inventa número).
+- Campanhas separadas nunca são somadas: experimento Salro e Natal na Caixa têm contas próprias.
+
+### 2. Card de cada campanha: gastou / vendeu / sobrou
+Na Início (Por campanha) e na aba Anúncios, cada campanha mostra:
+- **Gastou** (na moeda original; convertido para R$ só quando há taxa declarada na campanha, e a taxa aparece escrita no card), **vendeu** (bruto e nº de vendas), **sobrou** (lucro − anúncio).
+- **CPA** = gasto ÷ vendas. **Margem** = líquido médio por venda (lucro médio). Se a campanha ainda não vendeu, a margem usa a média geral e o card diz isso.
+- **Alerta:** se o CPA ficar acima da margem **2 dias seguidos** (dia com gasto e zero venda conta), aparece o aviso laranja/vermelho no card.
+- **Ponto de equilíbrio do dia:** "Hoje gastou R$ X — precisa vender ≈ R$ Y pra cobrir o anúncio" (estimativa pela margem média, rotulada como estimativa).
+- **Funil:** cliques → checkouts → vendas, com as taxas de conversão. Etapa sem medição aparece como **"sem medição"**.
+- **Gráficos:** gasto × vendas por dia e CPA por dia (últimos 14 dias com movimento).
+
+### 3. Vendas: order bump, reembolso, ticket e líquido por venda
+- No formulário de venda (aba **Vendas**): marque **Order bump** quando a venda for a oferta extra do checkout; escolha o **Status** (Aprovada/Reembolsada). Os dois são editáveis depois em **editar**.
+- Na Início: taxa de order bump (bumps ÷ vendas), ticket médio, líquido por venda e lucro por venda.
+- **Reembolsos** têm linha própria na Início e ficam **fora** de todos os totais de venda.
+
+### 4. Repasse a caminho (quando o Pix cai)
+- Card **💸 Repasse a caminho** na Início: cada venda com a data prevista de liberação (data da venda + dias da plataforma) e o líquido; total a caminho e total já liberado.
+- Dias por plataforma ajustáveis em **Ajustes → Repasse** (padrão Kiwify Pix: **2 dias**).
+
+### 5. Semana × semana
+- Card na Início comparando os últimos 7 dias com os 7 anteriores: vendas, líquido e gasto em anúncios, com setas ▲/▼ (verde = bom, vermelho = ruim; gasto subindo é vermelho).
+
+### 6. Cards-widget na Início
+- **Hoje**, **Por campanha** e **Líquido do mês**: número grande; **toque abre o detalhe**, toque de novo fecha.
+
+### 7. Vendas por produto × plataforma
+- Gráfico de quantidade de vendas de cada produto separado por plataforma (Kiwify × Hotmart × Eduzz).
+
+### 8. Visual
+- Acento **Laranja Comércio #D6540A** (cor própria do Vendas na família Salro). O laranja nunca pinta valor de dinheiro: positivo de total é verde, negativo é vermelho.
+- Refine Apple: resposta ao toque, transição suave entre telas (respeita "reduzir movimento" do iPhone), números alinhados (tabular).
+
+### 9. Ajustes que já existiam (conferidos)
+- **Reserva de imposto %**: Ajustes → Reserva de imposto (% do líquido da plataforma). Vale para todas as contas na hora.
+- Taxas por plataforma, nuvem com junção por id, Excel (.xlsx) — agora com bump/status nas vendas, linha de reembolsos e aba **Anúncios por dia** (uma coluna por moeda, nunca somadas).
+
+## Lançamentos iniciais (13/12/2026)
+Os gastos acumulados até 13/12 entram como **lançamento único datado de 13/12/2026** com a nota "acumulado até 13/12" — sem inventar quebra diária:
+- Salro experimento: **US$ 18,14**, 519 cliques, checkouts sem medição.
+- Natal na Caixa: **US$ 10,63**, cliques/checkouts sem medição.
+
+Arquivo pronto para importar: `lancamentos-iniciais-v1.3.json` (Ajustes → Backup → escolher o arquivo ou colar o conteúdo → **Importar / juntar**). A importação junta por id e nunca apaga o que existe; importar de novo não duplica. **Atenção:** se as campanhas já existirem no app criadas na mão, não importe (criaria campanhas repetidas) — nesse caso a Muse lança os valores pela nuvem nas campanhas existentes. Sem taxa de conversão declarada, os valores ficam em US$; para ver CPA/sobrou em R$, declare a taxa (quanto 1 US$ vale em R$) na campanha.
+
+## O que NÃO entrou (continua no backlog)
+- Base de clientes (nasce na primeira venda real).
+- Conciliação completa estilo iuli (Fase 2, multiplataforma).

@@ -30,6 +30,20 @@
         <div class="kpi"><div class="kpi-value" id="kpiAds">R$ 0,00</div><div class="kpi-label">gasto em anúncios (R$)</div></div>
         <div class="kpi"><div class="kpi-value hero" id="kpiLucroApos">R$ 0,00</div><div class="kpi-label">lucro após anúncios</div></div>
       </div>
+      <p class="muted mt" id="bumpLine"></p>
+      <p class="muted" id="refundLine"></p>
+    </div>
+
+    <div id="widgetCards"></div>
+
+    <div class="card">
+      <h2>Semana × semana</h2>
+      <div id="weekCompare"></div>
+    </div>
+
+    <div class="card">
+      <h2>💸 Repasse a caminho</h2>
+      <div id="payoutList"></div>
     </div>
 
     <div class="card experiment">
@@ -46,6 +60,9 @@
 
     <h2 class="sectitle">Por produto</h2>
     <div id="byProduct"></div>
+
+    <h2 class="sectitle">Vendas por produto × plataforma</h2>
+    <div id="byProductPlatform"></div>
 
     <h2 class="sectitle">Por campanha</h2>
     <div id="byCampaign"></div>
@@ -87,6 +104,18 @@
       <div class="field">
         <label for="vCampaign">Campanha (opcional)</label>
         <select id="vCampaign"><option value="">Sem campanha</option></select>
+      </div>
+      <div class="grid2">
+        <div class="field">
+          <label for="vStatus">Status</label>
+          <select id="vStatus">
+            <option value="aprovada">Aprovada</option>
+            <option value="reembolsada">Reembolsada</option>
+          </select>
+        </div>
+        <div class="field checkfield">
+          <label class="checklabel"><input id="vIsBump" type="checkbox"> <span>Order bump (oferta extra no checkout)</span></label>
+        </div>
       </div>
       <button id="btnAddVenda" class="primary big" type="button">Adicionar venda</button>
     </div>
@@ -161,6 +190,52 @@
         <input id="aRate" type="number" inputmode="decimal" min="0" step="0.0001" placeholder="Ex.: 0,038 para ¥">
       </div>
       <button id="btnAddCampanha" class="primary big" type="button">Adicionar campanha</button>
+    </div>
+
+    <div class="card">
+      <h2>Gasto de anúncio do dia</h2>
+      <p class="muted">Um lançamento por campanha por dia. Lançar de novo no mesmo dia <strong>atualiza</strong> o valor — nunca duplica. A Muse lança sozinha nos monitoramentos (fonte automática); aqui você lança ou corrige na mão. Cliques e checkouts são opcionais: em branco = sem medição.</p>
+      <div class="field">
+        <label for="gCampaign">Campanha</label>
+        <select id="gCampaign"><option value="">Crie uma campanha primeiro</option></select>
+      </div>
+      <div class="grid2">
+        <div class="field">
+          <label for="gDate">Data</label>
+          <input id="gDate" type="date">
+        </div>
+        <div class="field">
+          <label for="gAmount">Gasto do dia</label>
+          <input id="gAmount" type="number" inputmode="decimal" min="0" step="0.01">
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="field">
+          <label for="gCurrency">Moeda</label>
+          <select id="gCurrency">
+            <option value="USD">US$ (dólar)</option>
+            <option value="BRL">R$ (real)</option>
+            <option value="JPY">¥ (iene)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="gClicks">Cliques (opcional)</label>
+          <input id="gClicks" type="number" inputmode="numeric" min="0" step="1">
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="field">
+          <label for="gCheckouts">Checkouts iniciados (opcional)</label>
+          <input id="gCheckouts" type="number" inputmode="numeric" min="0" step="1">
+        </div>
+        <div class="field">
+          <label for="gNote">Nota (opcional)</label>
+          <input id="gNote" type="text" placeholder="Ex.: acumulado até 13/12">
+        </div>
+      </div>
+      <button id="btnAddGastoDia" class="primary big" type="button">Lançar gasto do dia</button>
+      <p class="muted mt" id="gastoDiaResult"></p>
+      <div id="adSpendList"></div>
     </div>
 
     <div class="card">
@@ -269,6 +344,21 @@
         <label for="cSaqueFee">Taxa de saque padrão (R$)</label>
         <input id="cSaqueFee" type="number" inputmode="decimal" min="0" step="0.01">
       </div>
+      <p class="muted">Repasse: quantos dias depois da venda o dinheiro libera, por plataforma (padrão Kiwify Pix: 2 dias).</p>
+      <div class="grid3">
+        <div class="field">
+          <label for="cPayoutKiwify">Kiwify (dias)</label>
+          <input id="cPayoutKiwify" type="number" inputmode="numeric" min="0" step="1">
+        </div>
+        <div class="field">
+          <label for="cPayoutHotmart">Hotmart (dias)</label>
+          <input id="cPayoutHotmart" type="number" inputmode="numeric" min="0" step="1">
+        </div>
+        <div class="field">
+          <label for="cPayoutEduzz">Eduzz (dias)</label>
+          <input id="cPayoutEduzz" type="number" inputmode="numeric" min="0" step="1">
+        </div>
+      </div>
       <button id="btnSaveConfig" class="primary big" type="button">Salvar ajustes</button>
     </div>
 
@@ -299,7 +389,7 @@
         <button id="btnImport" class="big grow" type="button">Importar / juntar</button>
       </div>
       <button id="btnExportExcel" class="big mt" type="button">📊 Exportar Excel (.xlsx)</button>
-      <p class="muted">Planilha gerada aqui no aparelho: vendas com a conta completa, resumo, campanhas, despesas (uma aba por moeda, sem misturar) e saques.</p>
+      <p class="muted">Planilha gerada aqui no aparelho: vendas com a conta completa (bump e status), resumo, campanhas, anúncios por dia (uma coluna por moeda), despesas (uma aba por moeda, sem misturar) e saques.</p>
       <div class="field mt">
         <label for="backupFile">Arquivo de backup</label>
         <input id="backupFile" type="file" accept=".json,application/json">
