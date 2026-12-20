@@ -3,31 +3,94 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#091835">
+<meta name="theme-color" content="#F7F3EA">
 <title>Salro Vendas</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="IMG_6787.png" type="image/png">
 <link rel="apple-touch-icon" href="IMG_6788.png">
 <link rel="stylesheet" href="styles.css">
+<!-- salro-olho-valores:inicio -->
+<script>try{if(localStorage.getItem('salro-valores-ocultos')==='1')document.documentElement.classList.add('salro-ocultando-inicio')}catch(e){}</script>
+<style>
+html.salro-ocultando-inicio body{opacity:0}
+.salro-eye-btn{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:8px 11px;border-radius:999px;border:1px solid rgba(127,127,127,.5);background:rgba(255,255,255,.94);color:var(--texto-principal,#091835);font:inherit;font-size:13px;font-weight:700;line-height:1;cursor:pointer;flex:none}
+.salro-eye-btn svg{width:20px;height:20px;flex:none}
+.salro-eye-btn:focus-visible{outline:3px solid var(--dourado-detalhe,#CD9264);outline-offset:2px}
+header.topbar,header.top,.hub-title-row,header>div{flex-wrap:wrap;row-gap:8px}
+body.salro-valores-ocultos input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+body.salro-valores-ocultos textarea,body.salro-valores-ocultos select{-webkit-text-security:disc;text-security:disc;filter:blur(5px)}
+body.salro-valores-ocultos :is(canvas:not(#qrCanvas),.bars,.barTrack,.catbar-track,.alloc-track,.meta-track,.prov-chart,.mc-bars,.propbar,.barra,progress,meter){filter:blur(7px)}
+body.salro-valores-ocultos svg[role="img"]:not(#hubSvg){filter:blur(7px)}
+body.salro-valores-ocultos img:not(header img){filter:blur(12px)}
+@media (prefers-reduced-motion:no-preference){.salro-eye-btn{transition:transform .15s ease}.salro-eye-btn:active{transform:scale(.97)}}
+</style>
+<noscript><style>html.salro-ocultando-inicio body{opacity:1}</style></noscript>
+<!-- salro-olho-valores:fim-head -->
 </head>
 <body>
 <header class="topbar">
-  <div class="brand">✦ Salro Vendas</div>
+  <div class="brand"><span class="brand-spark" aria-hidden="true">✦</span> Vendas <span class="brand-salro">Salro</span></div>
   <span id="syncPill" class="sync-pill off">☁️ nuvem não ligada</span>
 </header>
 
 <main>
-  <!-- INÍCIO / PAINEL -->
+  <!-- INÍCIO / BALCÃO DE COMÉRCIO (redistribuição 2026-12-20):
+       cartão marinho responde "o negócio se paga hoje?" na primeira
+       tela, sem rolar; abaixo 4 janelinhas (toca, abre, resolve,
+       volta). As seções de relatório moram dentro das janelinhas e
+       do painel completo — nada se perdeu. -->
   <section id="view-home" class="view">
+    <div class="hero-card" id="heroDia">
+      <div class="hero-question">O negócio se paga hoje?</div>
+      <div class="hero-result" id="heroResultado">R$ 0,00</div>
+      <div class="hero-row">
+        <span class="semaforo" id="heroSemaforo"><span class="semaforo-dot" aria-hidden="true"></span><span id="heroSemaforoTxt">Sem movimento hoje</span></span>
+        <span class="hero-pct" id="heroPct"></span>
+      </div>
+      <p class="hero-detail" id="heroDetalhe"></p>
+      <button class="hero-link" type="button" data-home-panel="painel" aria-expanded="false">Ver painel completo ▾</button>
+    </div>
+
+    <!-- Caixa de decisões: uma pergunta por campanha em alerta de
+         CPA (nunca somadas). Responder só anota/adiar neste
+         aparelho — nenhuma ação externa é executada. -->
+    <div id="decisoesHome"></div>
+
+    <div class="janelinhas" role="group" aria-label="Áreas do negócio">
+      <button class="janelinha" type="button" data-home-panel="campanhas" aria-expanded="false">
+        <span class="j-icon" aria-hidden="true">📣</span>
+        <span class="j-label">Campanhas</span>
+        <span class="j-sub" id="jCampanhasSub">uma ficha por vez</span>
+      </button>
+      <button class="janelinha" type="button" data-home-panel="produtos" aria-expanded="false">
+        <span class="j-icon" aria-hidden="true">🛍️</span>
+        <span class="j-label">Produtos</span>
+        <span class="j-sub" id="jProdutosSub">por produto e plataforma</span>
+      </button>
+      <button class="janelinha" type="button" data-home-panel="repasse" aria-expanded="false">
+        <span class="j-icon" aria-hidden="true">💸</span>
+        <span class="j-label">Repasse</span>
+        <span class="j-sub" id="jRepasseSub">dinheiro a caminho</span>
+      </button>
+      <button class="janelinha" type="button" data-home-panel="ultimas" aria-expanded="false">
+        <span class="j-icon" aria-hidden="true">🛒</span>
+        <span class="j-label">Últimas vendas</span>
+        <span class="j-sub" id="jUltimasSub">as mais recentes</span>
+      </button>
+    </div>
+
+    <div class="home-panel hidden" data-panel="painel">
+      <div class="panel-head"><h2 class="sectitle">Painel completo</h2>
+      <button class="panel-close" type="button" data-close-panel>← Voltar</button></div>
     <div class="card">
       <h2>Painel de vendas</h2>
       <div class="kpis">
         <div class="kpi"><div class="kpi-value" id="kpiVendasCount">0</div><div class="kpi-label">vendas</div></div>
         <div class="kpi"><div class="kpi-value" id="kpiVendasGross">R$ 0,00</div><div class="kpi-label">bruto total</div></div>
-        <div class="kpi"><div class="kpi-value" id="kpiTaxas">R$ 0,00</div><div class="kpi-label">taxas das plataformas</div></div>
-        <div class="kpi"><div class="kpi-value" id="kpiLiquido">R$ 0,00</div><div class="kpi-label">líquido plataforma</div></div>
+        <div class="kpi"><div class="kpi-value" id="kpiTaxas">R$ 0,00</div><div class="kpi-label" id="kpiTaxasPct">taxas das plataformas</div></div>
+        <div class="kpi"><div class="kpi-value" id="kpiLiquido">R$ 0,00</div><div class="kpi-label" id="kpiLiquidoPct">líquido plataforma</div></div>
         <div class="kpi"><div class="kpi-value" id="kpiReserva">R$ 0,00</div><div class="kpi-label" id="kpiReservaPct">Reserva de imposto</div></div>
-        <div class="kpi"><div class="kpi-value" id="kpiLucro">R$ 0,00</div><div class="kpi-label">lucro líquido</div></div>
+        <div class="kpi"><div class="kpi-value" id="kpiLucro">R$ 0,00</div><div class="kpi-label" id="kpiLucroPct">lucro líquido</div></div>
         <div class="kpi"><div class="kpi-value" id="kpiAds">R$ 0,00</div><div class="kpi-label">gasto em anúncios (R$)</div></div>
         <div class="kpi"><div class="kpi-value hero" id="kpiLucroApos">R$ 0,00</div><div class="kpi-label">lucro após anúncios</div></div>
       </div>
@@ -42,10 +105,6 @@
       <div id="weekCompare"></div>
     </div>
 
-    <div class="card">
-      <h2>💸 Repasse a caminho</h2>
-      <div id="payoutList"></div>
-    </div>
 
     <div class="card experiment">
       <h2>🧪 Experimento</h2>
@@ -54,25 +113,59 @@
     </div>
 
     <div class="card">
-      <h2>Lucro líquido por mês</h2>
-      <p class="muted">Últimos 6 meses — toque numa barra para ver o valor exato.</p>
+      <h2 id="monthBarsTitle">Lucro líquido por mês</h2>
+      <p class="muted" id="monthBarsSub">Últimos 6 meses — toque numa barra para ver o valor exato.</p>
       <div id="monthBars" class="bars"></div>
+      <p class="muted" id="monthBarDetail"></p>
     </div>
 
+    </div><!-- /painel completo -->
+
+    <div class="home-panel hidden" data-panel="produtos">
+      <div class="panel-head"><h2 class="sectitle">Produtos</h2>
+      <button class="panel-close" type="button" data-close-panel>← Voltar</button></div>
     <h2 class="sectitle">Por produto</h2>
     <div id="byProduct"></div>
 
     <h2 class="sectitle">Vendas por produto × plataforma</h2>
     <div id="byProductPlatform"></div>
 
-    <h2 class="sectitle">Por campanha</h2>
-    <div id="byCampaign"></div>
+    <h2 class="sectitle">Origem das vendas — Kiwify × Hotmart</h2>
+    <p class="muted">Cada plataforma na sua conta, sem somar uma com a outra. A % de origem é das vendas brutas totais; as outras % são do bruto da própria plataforma.</p>
+    <div id="byChannel"></div>
 
-    <div class="card">
-      <h2>Últimas vendas</h2>
-      <div id="lastSales"></div>
+    </div><!-- /produtos -->
+
+    <div class="home-panel hidden" data-panel="campanhas">
+      <div class="panel-head"><h2 class="sectitle">Campanhas</h2>
+      <button class="panel-close" type="button" data-close-panel>← Voltar</button></div>
+      <p class="muted">Uma ficha por vez — cada campanha na sua conta, nunca somadas com outra.</p>
+      <div id="byCampaign"></div>
     </div>
-    <div class="app-version"></div>
+
+    <div class="home-panel hidden" data-panel="repasse">
+      <div class="panel-head"><h2 class="sectitle">💸 Repasse a caminho</h2>
+      <button class="panel-close" type="button" data-close-panel>← Voltar</button></div>
+      <div class="card"><div id="payoutList"></div></div>
+    </div>
+
+    <div class="home-panel hidden" data-panel="ultimas">
+      <div class="panel-head"><h2 class="sectitle">Últimas vendas</h2>
+      <button class="panel-close" type="button" data-close-panel>← Voltar</button></div>
+      <div class="card"><div id="lastSales"></div></div>
+    </div>
+    <footer class="app-footer">
+      <div class="footer-spark" aria-hidden="true">✦</div>
+      <p class="footer-line">Valorizando cada momento.</p>
+      <p class="footer-next">Próximo passo: confira a ficha de cada campanha — uma por vez, nunca somadas.</p>
+      <div class="footer-links">
+        <button type="button" data-footer-go="anuncios">📣 Campanhas</button>
+        <button type="button" data-footer-go="vendas">🛒 Registrar venda</button>
+        <button type="button" data-footer-go="ajustes">⚙️ Ajustes e backup</button>
+      </div>
+      <p class="footer-trust">Seus números ficam neste aparelho. A nuvem (☁️) só entra se você ligar em Ajustes.</p>
+      <div class="app-version"></div>
+    </footer>
   </section>
 
   <!-- VENDAS -->
@@ -306,6 +399,26 @@
   <!-- AJUSTES -->
   <section id="view-ajustes" class="view hidden">
     <div class="card">
+      <h2>🗓️ Início e fechamento do seu ciclo</h2>
+      <p class="muted">Cada pessoa começa e fecha o mês num dia diferente — quem é autônomo também. Se o seu ciclo fecha, por exemplo, no dia <strong>25</strong>, o seu mês de verdade <strong>começa no dia 26 e fecha no dia 25</strong> do mês seguinte — não do dia 1 ao último dia do calendário. Escolha aqui os dois dias: o <strong>dia de início</strong> e o <strong>dia de fechamento</strong>. Mexeu num, o outro acompanha sozinho, pra nenhum dia ficar de fora nem entrar duas vezes. Os totais do mês (líquido do período, barras de lucro, resumo e Excel) somam nesse período, e o período aparece escrito na tela onde o total aparece. Se o dia não existir no mês (dia 31 em fevereiro), o ciclo fecha no último dia do mês e o seguinte começa no dia seguinte. Nenhuma venda, gasto ou campanha é apagado nem movido: só muda o agrupamento dos totais. Cada campanha continua na sua conta, nunca somada com outra.</p>
+      <div class="grid2">
+        <div class="field">
+          <label for="cfgCycleStartDay">🗓️ Dia de início do seu mês (1 a 31)</label>
+          <input id="cfgCycleStartDay" type="number" inputmode="numeric" min="1" max="31" step="1" placeholder="Ex.: 26">
+        </div>
+        <div class="field">
+          <label for="cfgCycleCloseDay">🗓️ Dia de fechamento do seu mês (1 a 31)</label>
+          <input id="cfgCycleCloseDay" type="number" inputmode="numeric" min="1" max="31" step="1" placeholder="Ex.: 25">
+        </div>
+      </div>
+      <p class="muted" id="cfgCycleExample">Sem dia escolhido: vale o mês do calendário, do dia 1 ao último dia do mês.</p>
+      <button id="cfgSaveCycle" class="primary big" type="button">Salvar início e fechamento</button>
+      <button id="cfgClearCycle" class="big mt" type="button">Usar o mês do calendário</button>
+      <p class="muted" id="cfgCycleStatus"></p>
+      <p class="muted">Fica salvo só neste aparelho: cada pessoa pode usar os seus dias. Não entra no backup nem na nuvem (☁️), e não muda a sincronização. O cartão do dia, a semana × semana e o repasse continuam nas datas reais; a ficha de cada campanha (gasto, CPA e caixa de decisão) continua na conta dela, sem recorte de ciclo.</p>
+    </div>
+
+    <div class="card">
       <h2>Imposto e taxas</h2>
       <div class="field">
         <label for="cTaxPct">Reserva de imposto (% do líquido da plataforma)</label>
@@ -390,7 +503,7 @@
         <button id="btnImport" class="big grow" type="button">Importar / juntar</button>
       </div>
       <button id="btnExportExcel" class="big mt" type="button">📊 Exportar Excel (.xlsx)</button>
-      <p class="muted">Planilha gerada aqui no aparelho: vendas com a conta completa (bump e status), resumo, campanhas, anúncios por dia (uma coluna por moeda), despesas (uma aba por moeda, sem misturar) e saques.</p>
+      <p class="muted">Planilha gerada aqui no aparelho: vendas com a conta completa e as % ao lado de cada valor (número de verdade, formatado em %), resumo, origem por plataforma (Kiwify × Hotmart em linhas separadas), campanhas (uma linha por campanha, com gasto/taxas/lucro em % das vendas brutas da campanha), anúncios por dia (uma coluna por moeda), despesas (uma aba por moeda — R$, ¥ e US$ nunca misturados) e saques.</p>
       <div class="field mt">
         <label for="backupFile">Arquivo de backup</label>
         <input id="backupFile" type="file" accept=".json,application/json">
@@ -400,9 +513,32 @@
         <textarea id="backupText" rows="6" placeholder="O backup exportado aparece aqui; ou cole um backup para importar."></textarea>
       </div>
     </div>
-    <div class="app-version"></div>
+    <footer class="app-footer">
+      <div class="footer-spark" aria-hidden="true">✦</div>
+      <p class="footer-line">Valorizando cada momento.</p>
+      <p class="footer-next">Próximo passo: confira a ficha de cada campanha — uma por vez, nunca somadas.</p>
+      <div class="footer-links">
+        <button type="button" data-footer-go="anuncios">📣 Campanhas</button>
+        <button type="button" data-footer-go="vendas">🛒 Registrar venda</button>
+        <button type="button" data-footer-go="ajustes">⚙️ Ajustes e backup</button>
+      </div>
+      <p class="footer-trust">Seus números ficam neste aparelho. A nuvem (☁️) só entra se você ligar em Ajustes.</p>
+      <div class="app-version"></div>
+    </footer>
   </section>
 </main>
+
+<!-- Botão ＋ no polegar (só no Início, fixo acima das abas):
+     registrar é a ação diária, a um toque da abertura. -->
+<div id="fabWrap" class="fab-wrap">
+  <div id="fabMenu" class="fab-menu hidden" role="menu" aria-label="Registrar">
+    <button type="button" role="menuitem" data-fab-go="vendas">🛒 Registrar venda</button>
+    <button type="button" role="menuitem" data-fab-go="anuncios">📣 Gasto do dia</button>
+    <button type="button" role="menuitem" data-fab-go="despesas">💸 Despesa</button>
+  </div>
+  <button id="fabPlus" class="fab-plus" type="button" aria-label="Registrar venda, gasto do dia ou despesa" aria-expanded="false" aria-haspopup="menu">＋</button>
+</div>
+<div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
 <nav class="tabbar">
   <button id="tab-home" class="on" type="button">🏠<span>Início</span></button>
@@ -413,5 +549,104 @@
 </nav>
 
 <script src="app.js"></script>
+<!-- salro-olho-valores:inicio -->
+<script>
+(function(){
+'use strict';
+var KEY='salro-valores-ocultos';
+var hidden=false;
+try{hidden=localStorage.getItem(KEY)==='1'}catch(e){}
+var originals=new WeakMap(), attrOriginals=new WeakMap();
+var HAS=/[0-9\uFF10-\uFF19]/, DIGITS=/[0-9\uFF10-\uFF19]/g;
+function maskText(s){return s.replace(DIGITS,'\u2022')}
+function excluded(node){
+  var el=node.nodeType===1?node:node.parentElement;
+  return !el||!!el.closest('script,style,noscript,.salro-eye-btn,[data-salro-nao-ocultar]');
+}
+function maskNode(node){
+  if(!node||excluded(node))return;
+  if(node.nodeType===3){
+    if(HAS.test(node.nodeValue)){
+      if(originals.get(node)!==node.nodeValue)originals.set(node,node.nodeValue);
+      node.nodeValue=maskText(node.nodeValue);
+    }
+    return;
+  }
+  if(node.nodeType!==1)return;
+  ['placeholder','title','aria-label'].forEach(function(attr){
+    var v=node.getAttribute&&node.getAttribute(attr);
+    if(v&&HAS.test(v)){
+      var saved=attrOriginals.get(node)||{};
+      if(saved[attr]!==v){saved[attr]=v;attrOriginals.set(node,saved);}
+      node.setAttribute(attr,maskText(v));
+    }
+  });
+  Array.prototype.forEach.call(node.childNodes,maskNode);
+}
+function restoreNode(node){
+  if(!node||excluded(node))return;
+  if(node.nodeType===3){
+    if(originals.has(node))node.nodeValue=originals.get(node);
+    return;
+  }
+  if(node.nodeType!==1)return;
+  var saved=attrOriginals.get(node);
+  if(saved)Object.keys(saved).forEach(function(attr){node.setAttribute(attr,saved[attr])});
+  Array.prototype.forEach.call(node.childNodes,restoreNode);
+}
+var btn=document.createElement('button');
+btn.type='button';btn.className='salro-eye-btn';btn.setAttribute('data-salro-nao-ocultar','');
+var EYE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
+var EYE_OFF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7c1.8 0 3.4.5 4.8 1.3M22 12s-3.5 7-10 7c-1.8 0-3.4-.5-4.8-1.3"/><path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-2.2 2.9M6.1 6.5A16.9 16.9 0 0 0 2 12s3.5 7 10 7c1 0 2-.2 2.9-.5"/><path d="m3 3 18 18"/></svg>';
+function paintBtn(){
+  btn.innerHTML=(hidden?EYE_OFF:EYE)+'<span>'+(hidden?'Mostrar valores':'Ocultar valores')+'</span>';
+  btn.setAttribute('aria-pressed',hidden?'true':'false');
+  btn.setAttribute('aria-label',hidden?'Mostrar os valores na tela':'Ocultar os valores na tela');
+  btn.title=hidden?'Mostrar valores':'Ocultar valores';
+}
+var observer=null;
+function observe(){
+  if(observer)observer.disconnect();
+  observer=new MutationObserver(function(mutations){
+    if(!hidden)return;
+    observer.disconnect();
+    try{
+      mutations.forEach(function(m){
+        if(m.type==='characterData')maskNode(m.target);
+        if(m.type==='attributes')maskNode(m.target);
+        Array.prototype.forEach.call(m.addedNodes||[],maskNode);
+      });
+    }finally{startObserving();}
+  });
+  startObserving();
+}
+function startObserving(){
+  if(observer)observer.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['placeholder','title','aria-label']});
+}
+function apply(){
+  try{
+    document.body.classList.toggle('salro-valores-ocultos',hidden);
+    paintBtn();
+    if(observer)observer.disconnect();
+    if(hidden)maskNode(document.body);else restoreNode(document.body);
+    if(observer)startObserving();
+  }finally{
+    document.documentElement.classList.remove('salro-ocultando-inicio');
+  }
+}
+function setHidden(next,save){
+  hidden=!!next;
+  if(save!==false){try{localStorage.setItem(KEY,hidden?'1':'0')}catch(e){}}
+  apply();
+}
+btn.addEventListener('click',function(){setHidden(!hidden);});
+var host=document.querySelector('.topBtns')||document.querySelector('header .hub-title-row')||document.querySelector('header .row')||document.querySelector('header > div')||document.querySelector('header.topbar')||document.querySelector('header');
+if(host)host.appendChild(btn);else document.body.insertBefore(btn,document.body.firstChild);
+observe();
+apply();
+window.__salroOlhoValores={isHidden:function(){return hidden},setHidden:setHidden};
+})();
+</script>
+<!-- salro-olho-valores:fim -->
 </body>
 </html>
