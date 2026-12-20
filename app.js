@@ -17,7 +17,7 @@
 'use strict';
 
 /* ============ Constantes ============ */
-var APP_VERSION = '1.3.1';
+var APP_VERSION = '1.4.1'; /* publicada 2026-12-20 a pedido dele ("Publicar") */
 var LS_KEY = 'ven-state';
 var DEFAULT_PRODUCT = 'Miniguia — Chegada ao Japão sem perrengue';
 var CHANNELS = { kiwify: 'Kiwify', hotmart: 'Hotmart', eduzz: 'Eduzz' };
@@ -96,6 +96,137 @@ function moneyClass(cents) {
   if (v < 0) return 'mneg';
   if (v > 0) return 'mpos';
   return '';
+}
+/* Regra da porcentagem (dele, 2026-12-14; spec regra-porcento-por-app
+   §2.3/§4/§5): toda quebra de dinheiro mostra a % de cada parte do
+   todo nomeado, ao lado do valor absoluto. Função única de exibição:
+   1 casa decimal com vírgula, metade para cima sobre o valor real,
+   parte ínfima vira "<0,1%" (nunca "0,0%" mentiroso), acima de 100%
+   e negativa aparecem como são. Todo zero/ausente devolve null —
+   sem venda, sem % (nunca NaN%, ∞% nem 0% de mentira). A % é
+   derivada na exibição, nunca gravada. */
+function formatarPorcento(parte, todo) {
+  if (parte == null || todo == null) return null;
+  var p = Number(parte), t = Number(todo);
+  if (!isFinite(p) || !isFinite(t) || t === 0) return null;
+  var pct = p / t * 100;
+  if (pct > 0 && pct < 0.05) return '<0,1%';
+  if (pct < 0 && pct > -0.05) return '−<0,1%';
+  var r = Math.round(pct * 10) / 10;
+  if (r === 0) r = 0; /* evita −0,0% */
+  return (r < 0 ? '−' : '') + Math.abs(r).toFixed(1).replace('.', ',') + '%';
+}
+/* A mesma % como número (fração) para o Excel: célula numérica
+   formatada em %, nunca texto. Todo zero/ausente → null (célula
+   vazia na planilha). */
+function porcentoNumero(parte, todo) {
+  if (parte == null || todo == null) return null;
+  var p = Number(parte), t = Number(todo);
+  if (!isFinite(p) || !isFinite(t) || t === 0) return null;
+  return p / t;
+}
+/* " · 32,0% das vendas brutas" ou '' quando não há base — o rótulo
+   do todo vai junto, sempre (o óbvio precisa ser dito). */
+function pctTxt(parte, todo, base) {
+  var s = formatarPorcento(parte, todo);
+  return s == null ? '' : ' · ' + s + (base ? ' ' + base : '');
+}
+
+/* ============ Ciclo do mês editável (v1.4.1, correção dele
+   2026-12-20 — mesmo padrão de Recibos/Salário/Meu IR) ============
+   Cada pessoa começa e fecha o mês num dia diferente: quem fecha
+   no dia 25 vive do dia 26 ao dia 25 do mês seguinte, não do dia 1
+   ao último dia do calendário. O cartão mora em ⚙️ Ajustes
+   ("🗓️ Início e fechamento do seu ciclo") com os DOIS dias
+   editáveis e ligados — início é sempre o dia seguinte ao
+   fechamento (26→25, 1→31, 31→30) — porque é isso que garante o
+   ano inteiro sem buraco e sem dobra: cada dia cai em exatamente
+   um período. Mexeu num campo, o outro acompanha na hora, com
+   exemplo ao vivo antes de salvar.
+   Fica salvo só neste aparelho (ven-cycleStartDay/
+   ven-cycleCloseDay, mesmo padrão de ven-decisoes-campanha — não
+   entra no backup nem na nuvem: cada aparelho/pessoa pode ter os
+   seus dias, e a sincronização/dados ficam intactos).
+   SEM configuração, nada muda: período = mês do calendário
+   (dia 1 ao último dia), exatamente como sempre foi.
+   Com fechamento D, o período de referência "dezembro" vai do dia
+   seguinte ao fechamento de novembro até o fechamento de dezembro
+   (ex.: D=25 → 26 nov – 25 dez). Mês curto: o fechamento cai no
+   último dia do mês (D=31 em fevereiro fecha dia 28/29) e o
+   período seguinte começa no dia seguinte ao fechamento.
+   A chave do período continua 'AAAA-MM' (mês em que o ciclo
+   FECHA). Nenhum lançamento é apagado nem movido: só muda o
+   agrupamento dos totais mensais (resumo do mês/período, líquido
+   do período, barras de lucro e a linha do período no Excel).
+   Campanha continua na conta dela, nunca somada com outra: o
+   ciclo não recorta ficha/CPA/decisão de campanha. */
+function cycleCloseDay() {
+  try {
+    var n = parseInt(localStorage.getItem('ven-cycleCloseDay'), 10);
+    return (n >= 1 && n <= 31) ? n : null;
+  } catch (e) { return null; }
+}
+function cycleStartDayForClose(D) { return D >= 31 ? 1 : D + 1; }
+function cycleCloseDayForStart(S) { return S <= 1 ? 31 : S - 1; }
+function cycleStartDay() {
+  var D = cycleCloseDay();
+  if (!D) return null;
+  try {
+    var n = parseInt(localStorage.getItem('ven-cycleStartDay'), 10);
+    if (n >= 1 && n <= 31 && cycleCloseDayForStart(n) === D) return n;
+  } catch (e) {}
+  return cycleStartDayForClose(D);
+}
+function toISODate(y, m1, d) { return y + '-' + pad2(m1) + '-' + pad2(d); }
+function lastDayOfMonth(y, m) { return new Date(y, m + 1, 0).getDate(); }
+/* Dia em que o ciclo fecha no mês (y, m 0..11) com fechamento D. */
+function cycleClosingDay(y, m, D) { return Math.min(D, lastDayOfMonth(y, m)); }
+/* Chave do período ('AAAA-MM', mês do fechamento) de uma data.
+   D omitido = o configurado neste aparelho; D null = calendário. */
+function periodKeyOf(iso, D) {
+  if (!iso) return '';
+  var s = String(iso);
+  var y = +s.slice(0, 4), m = (+s.slice(5, 7)) - 1, d = +s.slice(8, 10);
+  if (!y || m < 0 || m > 11 || !d) return s.slice(0, 7);
+  if (D === undefined) D = cycleCloseDay();
+  if (!D) return s.slice(0, 7);
+  if (d <= cycleClosingDay(y, m, D)) return y + '-' + pad2(m + 1);
+  var nd = new Date(y, m + 1, 1);
+  return nd.getFullYear() + '-' + pad2(nd.getMonth() + 1);
+}
+/* Início e fim (ISO, inclusivos) do período de referência (y, m). */
+function periodRange(y, m, D) {
+  if (D === undefined) D = cycleCloseDay();
+  if (!D) return { start: toISODate(y, m + 1, 1), end: toISODate(y, m + 1, lastDayOfMonth(y, m)) };
+  var end = toISODate(y, m + 1, cycleClosingDay(y, m, D));
+  var prev = new Date(y, m - 1, 1);
+  var py = prev.getFullYear(), pm = prev.getMonth();
+  var startDate = new Date(py, pm, cycleClosingDay(py, pm, D) + 1);
+  return {
+    start: toISODate(startDate.getFullYear(), startDate.getMonth() + 1, startDate.getDate()),
+    end: end
+  };
+}
+var MONTH_SHORT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun',
+  'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+/* "26 nov – 25 dez" (com ano quando o período cruza o ano;
+   "1–31 dez" quando começa e termina no mesmo mês). */
+function periodRangeLabel(y, m, D) {
+  var r = periodRange(y, m, D);
+  var sd = +r.start.slice(8, 10), sm = +r.start.slice(5, 7) - 1, sy = +r.start.slice(0, 4);
+  var ed = +r.end.slice(8, 10), em = +r.end.slice(5, 7) - 1, ey = +r.end.slice(0, 4);
+  if (sy !== ey) return sd + ' ' + MONTH_SHORT[sm] + ' ' + sy + ' – ' + ed + ' ' + MONTH_SHORT[em] + ' ' + ey;
+  if (sm === em) return sd + '–' + ed + ' ' + MONTH_SHORT[em];
+  return sd + ' ' + MONTH_SHORT[sm] + ' – ' + ed + ' ' + MONTH_SHORT[em];
+}
+/* Período que contém uma data: chave, início, fim e rótulo. */
+function periodOfDate(iso, D) {
+  if (D === undefined) D = cycleCloseDay();
+  var key = periodKeyOf(iso, D) || todayISO().slice(0, 7);
+  var y = +key.slice(0, 4), m = (+key.slice(5, 7)) - 1;
+  var r = periodRange(y, m, D);
+  return { key: key, y: y, m: m, start: r.start, end: r.end,
+    label: periodRangeLabel(y, m, D), ciclo: !!D };
 }
 
 /* ============ Matemática (pura, em centavos) ============ */
@@ -271,12 +402,18 @@ function campaignMetrics(campaign, vendas, config, adSpends) {
     return v.campaignId && v.campaignId === campaign.id;
   });
   var attributed = activeSales(attributedAll);
-  var receita = 0, lucro = 0, liquido = 0;
+  var receita = 0, lucro = 0, liquido = 0, taxas = 0, reserva = 0;
   attributed.forEach(function (v) {
     var b = saleBreakdown(v, config);
     receita += b.gross;
     lucro += b.lucro;
     liquido += b.netPlataforma;
+    taxas += b.fee;
+    reserva += b.reserva;
+  });
+  var reembolsoBruto = 0;
+  attributedAll.forEach(function (v) {
+    if (isRefunded(v)) reembolsoBruto += saleBreakdown(v, config).gross;
   });
   var spend = campaignSpend(campaign, adSpends);
   var gastoBRL = spend.gastoBRL;
@@ -284,6 +421,13 @@ function campaignMetrics(campaign, vendas, config, adSpends) {
     numVendas: attributed.length,
     numReembolsos: attributedAll.length - attributed.length,
     receitaBruta: receita,
+    /* Base da quebra em % da campanha: vendas brutas incluindo as
+       reembolsadas — assim taxas + reserva + reembolsos + lucro
+       reconciliam exatamente com o todo exibido (spec §2.3/§8.3). */
+    vendasBrutasTotal: receita + reembolsoBruto,
+    taxasAtribuidas: taxas,
+    reservaAtribuida: reserva,
+    reembolsoBruto: reembolsoBruto,
     liquidoAtribuido: liquido,
     lucroAtribuido: lucro,
     gastoOriginalCents: spend.byCurrency[campaign.moeda] || 0,
@@ -337,26 +481,54 @@ function productSummaries(vendas, campanhas, config, adSpends) {
     return p;
   }).sort(function (a, b) { return b.gross - a.gross; });
 }
-/* Lucro líquido por mês (mês da venda), últimos `months` meses
-   terminando no mês de refISO — para as barras do painel. */
-function monthlyLucro(vendas, config, refISO, months) {
+/* Lucro líquido por período (mês do calendário ou ciclo
+   configurado), últimos `months` períodos terminando no período
+   que contém refISO — para as barras do painel. D omitido = ciclo
+   deste aparelho; D null = calendário. Cada barra carrega
+   início/fim/rótulo do período, pra tela escrever o período onde
+   o total aparece. */
+function monthlyLucro(vendas, config, refISO, months, D) {
+  if (D === undefined) D = cycleCloseDay();
   var ref = validISODate(refISO) ? refISO : todayISO();
-  var y = +ref.slice(0, 4), m = +ref.slice(5, 7);
+  var cur = periodOfDate(ref, D);
   var out = [];
   var idx = {};
   for (var i = (months || 6) - 1; i >= 0; i--) {
-    var d = new Date(y, m - 1 - i, 1);
-    var key = d.getFullYear() + '-' + pad2(d.getMonth() + 1);
+    var d = new Date(cur.y, cur.m - i, 1);
+    var y = d.getFullYear(), m = d.getMonth();
+    var key = y + '-' + pad2(m + 1);
+    var r = periodRange(y, m, D);
     idx[key] = out.length;
-    out.push({ month: key, lucro: 0, count: 0 });
+    out.push({ month: key, lucro: 0, count: 0,
+      start: r.start, end: r.end, label: periodRangeLabel(y, m, D) });
   }
   activeSales(vendas).forEach(function (v) {
-    var key = String(v.date || '').slice(0, 7);
+    var key = periodKeyOf(v.date, D);
     if (idx[key] === undefined) return;
     out[idx[key]].lucro += saleBreakdown(v, config).lucro;
     out[idx[key]].count++;
   });
   return out;
+}
+/* Gasto de anúncios DO PERÍODO (início–fim inclusivos), em
+   centavos de R$: só lançamentos diários datados, convertidos
+   pela taxa declarada em cada campanha. Lançamento sem conversão
+   fica fora e é contado (semConversao) — nunca inventar taxa.
+   Gasto legado da campanha (campo `gasto`, sem data) não entra:
+   não dá pra saber de que período ele é. Como no KPI do painel,
+   isto soma campanhas só como total de gasto (sem %); a conta de
+   cada campanha continua separada na ficha dela. */
+function periodAdSpendBRL(campanhas, adSpends, startISO, endISO) {
+  var gasto = 0, semConversao = 0, lancamentos = 0;
+  (campanhas || []).forEach(function (c) {
+    campaignAdSpends(c, adSpends).forEach(function (a) {
+      if (a.date < startISO || a.date > endISO) return;
+      lancamentos++;
+      var v = adSpendBRL(c, a);
+      if (v == null) semConversao++; else gasto += v;
+    });
+  });
+  return { gastoBRL: gasto, semConversao: semConversao, lancamentos: lancamentos };
 }
 
 
@@ -474,6 +646,94 @@ function campaignInsights(campaign, vendas, adSpends, config, refISO) {
     sobrou: m.resultado
   };
 }
+/* ============ Caixa de decisões da campanha (puro) ============
+   Estudo 9 sites (2026-12-20), ideia 1: pendência vira pergunta
+   curta com 2 respostas — "Pausar" ou "Decidir depois". O app NÃO
+   executa ação externa nenhuma (não pausa no Meta, não chama API):
+   o botão só ANOTA a decisão neste aparelho, ou ADIA a pergunta
+   para amanhã. Pausar de verdade é a pessoa, no Gerenciador.
+   A anotação vale para AQUELE alerta (campanha + os 2 dias do
+   alerta): alerta novo (outros dias) pergunta de novo. Cada
+   campanha decide na sua conta — nunca somadas. Registro local
+   separado do estado/backup/nuvem (chave ven-decisoes-campanha):
+   decisão de aparelho não viaja nem sobrescreve nada. */
+function decisaoKey(campaignId, alertaDias) {
+  return String(campaignId || '') + '|' + (alertaDias || []).join('|');
+}
+function sanitizeDecisaoCampanha(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  if (typeof raw.campaignId !== 'string' || !raw.campaignId) return null;
+  if (raw.escolha !== 'pausar' && raw.escolha !== 'depois') return null;
+  var dias = Array.isArray(raw.alertaDias)
+    ? raw.alertaDias.filter(validISODate) : [];
+  if (dias.length !== 2) return null;
+  var registradoEm = validISODate(raw.registradoEm) ? raw.registradoEm : null;
+  if (!registradoEm) return null;
+  var adiarAte = validISODate(raw.adiarAte) ? raw.adiarAte : null;
+  if (raw.escolha === 'depois' && !adiarAte) {
+    adiarAte = addDaysISO(registradoEm, 1);
+  }
+  return {
+    campaignId: raw.campaignId, alertaDias: dias.slice(),
+    escolha: raw.escolha, registradoEm: registradoEm,
+    adiarAte: raw.escolha === 'depois' ? adiarAte : null
+  };
+}
+/* Lista higienizada, uma anotação por alerta (a última vence). */
+function sanitizeDecisoesCampanha(list) {
+  var byKey = {}, order = [];
+  (Array.isArray(list) ? list : []).forEach(function (raw) {
+    var d = sanitizeDecisaoCampanha(raw);
+    if (!d) return;
+    var k = decisaoKey(d.campaignId, d.alertaDias);
+    if (!byKey[k]) order.push(k);
+    byKey[k] = d;
+  });
+  return order.map(function (k) { return byKey[k]; });
+}
+/* Anota a escolha (puro): 'pausar' registra a decisão; 'depois'
+   adia a pergunta para amanhã. Devolve lista nova + registro. */
+function registrarDecisaoCampanha(list, campaignId, alertaDias, escolha, refISO) {
+  var today = validISODate(refISO) ? refISO : todayISO();
+  var registro = sanitizeDecisaoCampanha({
+    campaignId: campaignId, alertaDias: alertaDias, escolha: escolha,
+    registradoEm: today,
+    adiarAte: escolha === 'depois' ? addDaysISO(today, 1) : null
+  });
+  var out = sanitizeDecisoesCampanha(list);
+  if (!registro) return { list: out, registro: null };
+  var k = decisaoKey(registro.campaignId, registro.alertaDias);
+  out = out.filter(function (d) {
+    return decisaoKey(d.campaignId, d.alertaDias) !== k;
+  });
+  out.push(registro);
+  return { list: out, registro: registro };
+}
+function removerDecisaoCampanha(list, campaignId, alertaDias) {
+  var k = decisaoKey(campaignId, alertaDias);
+  return sanitizeDecisoesCampanha(list).filter(function (d) {
+    return decisaoKey(d.campaignId, d.alertaDias) !== k;
+  });
+}
+/* Estado da pergunta HOJE: 'perguntar' (sem anotação, ou adiamento
+   vencido — a pergunta volta), 'pausar-anotado' (decidiu pausar
+   este alerta; não pergunta de novo pelos mesmos dias) ou 'adiado'
+   (decidiu depois e o prazo ainda não chegou). */
+function estadoDecisaoCampanha(list, campaignId, alertaDias, refISO) {
+  var today = validISODate(refISO) ? refISO : todayISO();
+  var k = decisaoKey(campaignId, alertaDias);
+  var registro = sanitizeDecisoesCampanha(list).filter(function (d) {
+    return decisaoKey(d.campaignId, d.alertaDias) === k;
+  })[0] || null;
+  if (!registro) return { estado: 'perguntar', registro: null };
+  if (registro.escolha === 'pausar') {
+    return { estado: 'pausar-anotado', registro: registro };
+  }
+  if (registro.adiarAte && today < registro.adiarAte) {
+    return { estado: 'adiado', registro: registro };
+  }
+  return { estado: 'perguntar', registro: registro };
+}
 /* Order bump + ticket + líquido por venda (só vendas ativas). */
 function bumpStats(vendas, config) {
   var act = activeSales(vendas);
@@ -552,6 +812,38 @@ function weekCompare(vendas, campanhas, adSpends, config, refISO) {
     gastoSemConversao: curSpend.unconverted + prevSpend.unconverted
   };
 }
+/* Resultado do DIA (redistribuição 2026-12-20): lucro das vendas
+   de hoje − gasto de anúncio lançado hoje (convertido pela taxa
+   declarada de cada campanha; lançamento sem conversão fica fora
+   e é contado à parte, sem inventar valor). É a resposta do
+   cartão marinho: "o negócio se paga hoje?". A % é do bruto de
+   hoje (sem venda hoje, sem % — nunca sobre zero). Estado:
+   'paga' (resultado >= 0 com movimento), 'nao-paga' (< 0) ou
+   'sem-movimento' (nenhuma venda nem gasto hoje). O detalhe por
+   campanha continua nunca somado — mora na ficha de cada uma. */
+function dayResult(vendas, campanhas, adSpends, config, refISO) {
+  var today = validISODate(refISO) ? refISO : todayISO();
+  var hoje = activeSales(vendas).filter(function (v) { return v.date === today; });
+  var t = totals(hoje, config);
+  var campById = {};
+  (campanhas || []).forEach(function (c) { campById[c.id] = c; });
+  var gasto = 0, semConversao = 0, lancamentos = 0;
+  dedupeAdSpends(adSpends || []).forEach(function (e) {
+    if (e.date !== today) return;
+    lancamentos++;
+    var v = adSpendBRL(campById[e.campaignId] || null, e);
+    if (v == null) semConversao++; else gasto += v;
+  });
+  var resultado = t.lucro - gasto;
+  var movimento = t.count > 0 || lancamentos > 0;
+  return {
+    date: today, count: t.count, gross: t.gross, lucro: t.lucro,
+    gastoBRL: gasto, gastoSemConversao: semConversao,
+    resultado: resultado,
+    pctDoBruto: formatarPorcento(resultado, t.gross),
+    estado: !movimento ? 'sem-movimento' : (resultado >= 0 ? 'paga' : 'nao-paga')
+  };
+}
 /* Quantidade de vendas por produto × plataforma (só ativas). */
 function productPlatformCounts(vendas) {
   var by = {};
@@ -566,6 +858,30 @@ function productPlatformCounts(vendas) {
   });
   return Object.keys(by).map(function (k) { return by[k]; })
     .sort(function (a, b) { return b.total - a.total; });
+}
+/* Origem da venda por plataforma (spec §2.3): Kiwify × Hotmart (×
+   Eduzz, se houver) em BALDES SEPARADOS — cada canal com sua conta
+   completa; o total geral só entra como base nomeada da % de
+   origem, nunca como linha somada no lugar dos baldes. */
+function channelSummaries(vendas, config) {
+  var by = {};
+  CHANNEL_KEYS.forEach(function (ch) {
+    by[ch] = { channel: ch, count: 0, gross: 0, fee: 0,
+      netPlataforma: 0, reserva: 0, lucro: 0,
+      refundCount: 0, refundGross: 0 };
+  });
+  (vendas || []).forEach(function (v) {
+    var c = by[v.channel] || (by[v.channel] = { channel: v.channel,
+      count: 0, gross: 0, fee: 0, netPlataforma: 0, reserva: 0,
+      lucro: 0, refundCount: 0, refundGross: 0 });
+    var b = saleBreakdown(v, config);
+    if (isRefunded(v)) { c.refundCount++; c.refundGross += b.gross; return; }
+    c.count++; c.gross += b.gross; c.fee += b.fee;
+    c.netPlataforma += b.netPlataforma; c.reserva += b.reserva;
+    c.lucro += b.lucro;
+  });
+  return CHANNEL_KEYS.map(function (ch) { return by[ch]; })
+    .filter(function (c) { return c.count > 0 || c.refundCount > 0; });
 }
 
 /* ============ Importação de relatório da plataforma (puro) ============
@@ -840,22 +1156,33 @@ function extractState(raw) {
 }
 /* Resumo que a Salro Central exibe: calculado pelo próprio app, com
    a matemática de breakdown (centavos inteiros). vendasMes conta só
-   as vendas cuja data cai no mês de referência; totais conta todas. */
+   as vendas cuja data cai no período de referência (mês do
+   calendário ou ciclo configurado neste aparelho — D omitido;
+   D null força calendário); totais conta todas. `periodo` escreve
+   início/fim/rótulo pra quem lê o resumo saber de que período é o
+   total. */
 function resumoShape(t) {
   return {
     qtd: t.count, bruto: t.gross, liquido: t.netPlataforma,
     reserva: t.reserva, lucro: t.lucro
   };
 }
-function buildResumo(state, refISO) {
+function buildResumo(state, refISO, D) {
+  if (D === undefined) D = cycleCloseDay();
   var s = sanitizeState(state);
   var ref = validISODate(refISO) ? refISO : todayISO();
-  var mes = ref.slice(0, 7);
+  var per = periodOfDate(ref, D);
   var doMes = s.vendas.filter(function (v) {
-    return String(v.date || '').slice(0, 7) === mes;
+    return periodKeyOf(v.date, D) === per.key;
   });
   return {
-    mes: mes,
+    mes: per.key,
+    periodo: {
+      inicio: per.start, fim: per.end, rotulo: per.label,
+      ciclo: per.ciclo,
+      diaInicio: D ? cycleStartDayForClose(D) : 1,
+      diaFechamento: D || null
+    },
     vendasMes: resumoShape(totals(doMes, s.config)),
     totais: resumoShape(totals(s.vendas, s.config))
   };
@@ -974,15 +1301,23 @@ function shouldBlockUpload(localCount, remoteCount) {
    monetários entram como NÚMEROS em reais (centavos ÷ 100); nas
    planilhas de ¥ o número é o valor em ienes, como o app guarda. */
 var EXCEL_CURRENCY_LABEL = { BRL: 'R$', JPY: '¥', USD: 'US$' };
-function excelSheets(rawState) {
+function excelSheets(rawState, D) {
+  if (D === undefined) D = cycleCloseDay();
   var s = sanitizeState(rawState);
   var cfg = s.config;
   function n(cents) { return round2((Number(cents) || 0) / 100); }
+  /* Célula de %: número real formatado em % (spec §5), ao lado do
+     valor; sem base (todo zero) a célula fica vazia, nunca 0%. */
+  function pc(parte, todo) {
+    var v = porcentoNumero(parte, todo);
+    return v == null ? '' : { pct: v };
+  }
   var sheets = [];
 
   /* Vendas — a conta completa de cada uma, em R$ */
   var vRows = [['Data', 'Produto', 'Canal', 'Campanha', 'Bump', 'Status', 'Bruto (R$)', 'Taxa (R$)',
-    'Líquido plataforma (R$)', 'Reserva (R$)', 'Lucro (R$)']];
+    'Taxa (% do bruto)', 'Líquido plataforma (R$)', 'Líquido (% do bruto)',
+    'Reserva (R$)', 'Reserva (% do bruto)', 'Lucro (R$)', 'Lucro (% do bruto)']];
   var campNameById = {};
   s.campanhas.forEach(function (c) { campNameById[c.id] = c.nome; });
   var sorted = s.vendas.slice().sort(function (a, b) {
@@ -994,49 +1329,115 @@ function excelSheets(rawState) {
     vRows.push([v.date, v.product, CHANNELS[v.channel] || v.channel,
       v.campaignId ? (campNameById[v.campaignId] || '') : '',
       v.isBump ? 'sim' : 'não', isRefunded(v) ? 'reembolsada' : 'aprovada',
-      n(b.gross), n(b.fee), n(b.netPlataforma), n(b.reserva), n(b.lucro)]);
+      n(b.gross), n(b.fee), pc(b.fee, b.gross),
+      n(b.netPlataforma), pc(b.netPlataforma, b.gross),
+      n(b.reserva), pc(b.reserva, b.gross),
+      n(b.lucro), pc(b.lucro, b.gross)]);
   });
   var tv = totals(s.vendas, cfg);
   if (sorted.length) {
     vRows.push(['Total (sem reembolsos)', '', '', '', '', '', n(tv.gross), n(tv.fee),
-      n(tv.netPlataforma), n(tv.reserva), n(tv.lucro)]);
+      pc(tv.fee, tv.gross), n(tv.netPlataforma), pc(tv.netPlataforma, tv.gross),
+      n(tv.reserva), pc(tv.reserva, tv.gross), n(tv.lucro), pc(tv.lucro, tv.gross)]);
     if (tv.refundCount) {
       vRows.push(['Reembolsos (' + tv.refundCount + ')', '', '', '', '', '',
-        n(tv.refundGross), '', n(tv.refundNet), '', '']);
+        n(tv.refundGross), '', '', n(tv.refundNet), '', '', '', '', '']);
     }
   }
   sheets.push({ name: 'Vendas', rows: vRows });
 
-  /* Resumo — mês atual e total geral (anúncios só no total geral:
-     o gasto das campanhas não é recortado por mês no app) */
-  var mes = todayISO().slice(0, 7);
+  /* Resumo — período atual (mês do calendário ou ciclo
+     configurado, com o período escrito na linha) e total geral.
+     Anúncios do período: só lançamentos diários datados dentro do
+     período, convertidos; sem conversão ou gasto legado sem data
+     ficam fora (nota no fim da aba). */
+  var per = periodOfDate(todayISO(), D);
   var doMes = s.vendas.filter(function (v) {
-    return String(v.date || '').slice(0, 7) === mes;
+    return periodKeyOf(v.date, D) === per.key;
   });
   var tm = totals(doMes, cfg);
   var ads = adsTotalsBRL(s.campanhas, s.adSpends);
+  var adsPer = periodAdSpendBRL(s.campanhas, s.adSpends, per.start, per.end);
+  var adsPerVal = adsPer.lancamentos && !adsPer.semConversao ? adsPer.gastoBRL : null;
+  /* Gasto/lucro após anúncios do total geral ficam SEM %: somam
+     campanhas, e a % de gasto só existe por campanha separada
+     (aba Campanhas) — regra dele, campanhas nunca somadas. */
+  var bsX = bumpStats(s.vendas, cfg);
   sheets.push({ name: 'Resumo', rows: [
-    ['', 'Vendas', 'Bruto (R$)', 'Taxas (R$)', 'Líquido plataforma (R$)',
-      'Reserva (R$)', 'Lucro (R$)', 'Gasto em anúncios (R$)', 'Lucro após anúncios (R$)'],
-    ['Mês atual (' + mes + ')', tm.count, n(tm.gross), n(tm.fee),
-      n(tm.netPlataforma), n(tm.reserva), n(tm.lucro), '', ''],
-    ['Total geral', tv.count, n(tv.gross), n(tv.fee), n(tv.netPlataforma),
-      n(tv.reserva), n(tv.lucro), n(ads), n(tv.lucro - ads)]
+    ['', 'Vendas', 'Bruto (R$)', 'Taxas (R$)', 'Taxas (% do bruto)',
+      'Líquido plataforma (R$)', 'Líquido (% do bruto)',
+      'Reserva (R$)', 'Reserva (% do bruto)', 'Lucro (R$)',
+      'Lucro (% do bruto)', 'Gasto em anúncios (R$)', 'Lucro após anúncios (R$)'],
+    [(D ? 'Período atual (' + per.label + ' · ciclo: começa dia ' +
+        cycleStartDayForClose(D) + ', fecha dia ' + D + ')'
+        : 'Mês atual (' + per.key + ' · ' + per.label + ')'),
+      tm.count, n(tm.gross), n(tm.fee),
+      pc(tm.fee, tm.gross), n(tm.netPlataforma), pc(tm.netPlataforma, tm.gross),
+      n(tm.reserva), pc(tm.reserva, tm.gross), n(tm.lucro),
+      pc(tm.lucro, tm.gross),
+      adsPerVal != null ? n(adsPerVal) : '',
+      adsPerVal != null ? n(tm.lucro - adsPerVal) : ''],
+    ['Total geral', tv.count, n(tv.gross), n(tv.fee), pc(tv.fee, tv.gross),
+      n(tv.netPlataforma), pc(tv.netPlataforma, tv.gross),
+      n(tv.reserva), pc(tv.reserva, tv.gross), n(tv.lucro),
+      pc(tv.lucro, tv.gross), n(ads), n(tv.lucro - ads)],
+    [],
+    ['Order bump (bumps)', bsX.bumps, 'de (vendas)', bsX.sales,
+      'Bump rate (% das vendas)', bsX.bumpRate == null ? '' : { pct: bsX.bumpRate }],
+    [],
+    ['Anúncios do período: só lançamentos diários datados dentro do período (' +
+      per.label + '), convertidos pela taxa declarada em cada campanha.' +
+      (adsPer.semConversao
+        ? ' ' + adsPer.semConversao + ' lançamento(s) sem taxa de conversão ficaram fora — por isso a célula ficou vazia.'
+        : '') +
+      ' Gasto antigo de campanha sem data não entra no período; ele continua no total geral.']
   ] });
+
+  /* Origem das vendas — um balde por plataforma, nunca somados;
+     a % de origem usa o bruto total só como base nomeada. */
+  var oRows = [['Plataforma', 'Vendas', 'Bruto (R$)',
+    'Origem (% das vendas brutas totais)', 'Taxas (R$)',
+    'Taxas (% do bruto da plataforma)', 'Líquido plataforma (R$)',
+    'Líquido (% do bruto da plataforma)', 'Reserva (R$)',
+    'Lucro (R$)', 'Lucro (% do bruto da plataforma)',
+    'Reembolsos (qtd)', 'Reembolsos bruto (R$)']];
+  channelSummaries(s.vendas, cfg).forEach(function (c) {
+    oRows.push([CHANNELS[c.channel] || c.channel, c.count, n(c.gross),
+      pc(c.gross, tv.gross), n(c.fee), pc(c.fee, c.gross),
+      n(c.netPlataforma), pc(c.netPlataforma, c.gross), n(c.reserva),
+      n(c.lucro), pc(c.lucro, c.gross), c.refundCount, n(c.refundGross)]);
+  });
+  sheets.push({ name: 'Origem por plataforma', rows: oRows });
 
   /* Campanhas — gasto só entra convertido para R$ (sem conversão,
      a célula fica vazia; nunca entra ¥/US$ cru numa coluna de R$) */
+  /* Uma linha por campanha, nunca somadas. Base das %: vendas
+     brutas da campanha incluindo reembolsadas (taxas + reserva +
+     reembolsos + lucro = esse todo). Campanha sem venda: % vazias. */
   var cRows = [['Campanha', 'Produto', 'Início', 'Fim', 'Moeda do gasto',
-    'Gasto em R$', 'Vendas atribuídas', 'Receita bruta (R$)', 'CAC (R$)',
-    'ROAS', 'Resultado (R$)']];
+    'Gasto em R$', 'Vendas atribuídas', 'Receita bruta (R$)',
+    'Vendas brutas incl. reembolsos (R$)', 'CAC (R$)', 'ROAS',
+    'Gasto (% das vendas brutas da campanha)',
+    'Taxas (R$)', 'Taxas (% das vendas brutas)',
+    'Reserva (R$)', 'Reserva (% das vendas brutas)',
+    'Reembolsos bruto (R$)', 'Reembolsos (% das vendas brutas)',
+    'Lucro antes do anúncio (R$)', 'Lucro (% das vendas brutas)',
+    'Resultado / sobrou (R$)', 'Sobrou (% das vendas brutas)']];
   s.campanhas.forEach(function (c) {
     var m = campaignMetrics(c, s.vendas, cfg, s.adSpends);
+    var todo = m.vendasBrutasTotal;
     cRows.push([c.nome, c.produto, c.inicio, c.fim || '', c.moeda,
       m.gastoBRL != null ? n(m.gastoBRL) : '',
-      m.numVendas, n(m.receitaBruta),
+      m.numVendas, n(m.receitaBruta), n(todo),
       m.cac != null ? n(m.cac) : '',
       m.roas != null ? round2(m.roas) : '',
-      m.resultado != null ? n(m.resultado) : '']);
+      m.gastoBRL != null ? pc(m.gastoBRL, todo) : '',
+      n(m.taxasAtribuidas), pc(m.taxasAtribuidas, todo),
+      n(m.reservaAtribuida), pc(m.reservaAtribuida, todo),
+      n(m.reembolsoBruto), pc(m.reembolsoBruto, todo),
+      n(m.lucroAtribuido), pc(m.lucroAtribuido, todo),
+      m.resultado != null ? n(m.resultado) : '',
+      m.resultado != null ? pc(m.resultado, todo) : '']);
   });
   sheets.push({ name: 'Campanhas', rows: cRows });
 
@@ -1116,6 +1517,8 @@ function buildXlsx(sheets) {
     var body = rows.map(function (row, ri) {
       return '<row r="' + (ri + 1) + '">' + row.map(function (cell, ci) {
         var ref = colRef(ci) + (ri + 1);
+        if (cell && typeof cell === 'object' && typeof cell.pct === 'number' && isFinite(cell.pct))
+          return '<c r="' + ref + '" s="1"><v>' + cell.pct + '</v></c>';
         if (typeof cell === 'number' && isFinite(cell)) return '<c r="' + ref + '"><v>' + cell + '</v></c>';
         if (cell === '' || cell == null) return '<c r="' + ref + '"/>';
         return '<c r="' + ref + '" t="inlineStr"><is><t xml:space="preserve">' + escX(cell) + '</t></is></c>';
@@ -1127,10 +1530,13 @@ function buildXlsx(sheets) {
   }
   var names = sheets.map(function (s, i) { return s.name || ('Planilha ' + (i + 1)); });
   var files = [
-    { name: '[Content_Types].xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' + names.map(function (n, i) { return '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'; }).join('') + '</Types>' },
+    { name: '[Content_Types].xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' + names.map(function (n, i) { return '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'; }).join('') + '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>' },
     { name: '_rels/.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
     { name: 'xl/workbook.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' + names.map(function (n, i) { return '<sheet name="' + escX(n) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>'; }).join('') + '</sheets></workbook>' },
-    { name: 'xl/_rels/workbook.xml.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + names.map(function (n, i) { return '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>'; }).join('') + '</Relationships>' }
+    { name: 'xl/_rels/workbook.xml.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + names.map(function (n, i) { return '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>'; }).join('') + '<Relationship Id="rId' + (names.length + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>' },
+    /* Estilo 1 = número formatado em % com 1 casa (0,0%) — a %
+       continua número de verdade na planilha (spec §5). */
+    { name: 'xl/styles.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="0.0%"/></numFmts><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs></styleSheet>' }
   ];
   sheets.forEach(function (s, i) {
     files.push({ name: 'xl/worksheets/sheet' + (i + 1) + '.xml', data: sheetXml(s.rows || []) });
@@ -1180,6 +1586,21 @@ function buildXlsx(sheets) {
   return out;
 }
 var state = sanitizeState(null);
+/* Decisões da caixa (só neste aparelho, fora do backup/nuvem). */
+var DECISOES_KEY = 'ven-decisoes-campanha';
+var decisoesCampanha = [];
+function loadDecisoes() {
+  try {
+    var raw = localStorage.getItem(DECISOES_KEY);
+    if (raw) return sanitizeDecisoesCampanha(JSON.parse(raw));
+  } catch (e) { /* ilegível → nenhuma anotação */ }
+  return [];
+}
+function saveDecisoes() {
+  try {
+    localStorage.setItem(DECISOES_KEY, JSON.stringify(decisoesCampanha));
+  } catch (e) {}
+}
 function loadState() {
   try {
     var raw = localStorage.getItem(LS_KEY);
@@ -1213,6 +1634,9 @@ function sortedByDateDesc(list) {
 var selectedBarMonth = null; /* mês tocado nas barras do painel */
 var editingVendaId = null;   /* venda em edição no formulário */
 var openWidget = null;       /* widget da Início com detalhe aberto */
+var openHomePanel = null;    /* janelinha aberta no Início (uma por vez) */
+var homeCampIdx = 0;         /* ficha de campanha no Início */
+var adsCampIdx = 0;          /* ficha de campanha em Anúncios */
 
 function campaignName(id) {
   var c = state.campanhas.filter(function (x) { return x.id === id; })[0];
@@ -1220,7 +1644,13 @@ function campaignName(id) {
 }
 
 function fmtPct(rate) {
-  return rate == null ? '—' : (rate * 100).toFixed(1).replace('.', ',') + '%';
+  var s = formatarPorcento(rate, 1);
+  return s == null ? '—' : s;
+}
+/* Rótulo de KPI com a % do todo nomeado (sem base, só o rótulo). */
+function kpiLabel(id, label, parte, todo, base) {
+  var el = $(id);
+  if (el) el.textContent = label + pctTxt(parte, todo, base);
 }
 /* Seta de tendência: ▲/▼ com cor pelo significado (subir gasto é
    ruim, subir venda/líquido é bom). */
@@ -1240,15 +1670,74 @@ function gastoTxtByCurrency(byCurrency, gastoBRL, moedaPrincipal) {
   return txt;
 }
 
+function renderHeroDia() {
+  var d = dayResult(state.vendas, state.campanhas, state.adSpends, state.config, todayISO());
+  var res = $('heroResultado');
+  if (!res) return d;
+  res.textContent = fmtBRL(d.resultado);
+  res.className = 'hero-result' + (moneyClass(d.resultado) ? ' ' + moneyClass(d.resultado) : '');
+  var sem = $('heroSemaforo');
+  sem.className = 'semaforo ' + d.estado;
+  $('heroSemaforoTxt').textContent = d.estado === 'paga'
+    ? '🟢 Se paga hoje' : d.estado === 'nao-paga'
+    ? '🔴 Não se paga hoje' : 'Sem movimento hoje';
+  $('heroPct').textContent = d.pctDoBruto
+    ? d.pctDoBruto + ' do bruto de hoje' : '';
+  $('heroDetalhe').textContent =
+    d.count + ' venda(s) hoje · lucro ' + fmtBRL(d.lucro) +
+    ' − anúncio de hoje ' + fmtBRL(d.gastoBRL) +
+    (d.gastoSemConversao
+      ? ' · ' + d.gastoSemConversao + ' lançamento(s) de hoje sem taxa de conversão ficaram fora da conta.'
+      : '') +
+    ' O detalhe de cada campanha fica na ficha dela, nunca somado.';
+  return d;
+}
+/* Janelinhas: resumo curto em cada uma; painel aberto é um só. */
+function renderJanelinhas() {
+  var cal = payoutCalendar(state.vendas, state.config, todayISO());
+  var prods = productSummaries(state.vendas, state.campanhas, state.config, state.adSpends);
+  var last = sortedByDateDesc(state.vendas)[0];
+  function sub(id, txt) { var el = $(id); if (el) el.textContent = txt; }
+  sub('jCampanhasSub', state.campanhas.length
+    ? state.campanhas.length + ' campanha(s) · uma ficha por vez'
+    : 'nenhuma campanha ainda');
+  sub('jProdutosSub', prods.length
+    ? prods.length + ' produto(s) com venda · origem por plataforma'
+    : 'por produto e plataforma');
+  sub('jRepasseSub', cal.upcoming.length
+    ? fmtBRL(cal.upcomingTotal) + ' a caminho'
+    : 'nada a caminho');
+  sub('jUltimasSub', last
+    ? 'última em ' + fmtDateBR(last.date)
+    : 'nenhuma venda ainda');
+  document.querySelectorAll('[data-panel]').forEach(function (el) {
+    el.classList.toggle('hidden', el.getAttribute('data-panel') !== openHomePanel);
+  });
+  document.querySelectorAll('[data-home-panel]').forEach(function (el) {
+    el.setAttribute('aria-expanded',
+      el.getAttribute('data-home-panel') === openHomePanel ? 'true' : 'false');
+  });
+  var heroLink = document.querySelector('.hero-link');
+  if (heroLink) heroLink.textContent = openHomePanel === 'painel'
+    ? 'Fechar painel completo ▴' : 'Ver painel completo ▾';
+}
+
 function renderHome() {
   var cfg = state.config;
   var t = totals(state.vendas, cfg);
+  renderHeroDia();
+  renderJanelinhas();
+  renderDecisoesHome();
   var adsBRL = adsTotalsBRL(state.campanhas, state.adSpends);
   $('kpiVendasCount').textContent = t.count;
   $('kpiVendasGross').textContent = fmtBRL(t.gross);
   $('kpiTaxas').textContent = fmtBRL(t.fee);
   $('kpiLiquido').textContent = fmtBRL(t.netPlataforma);
-  $('kpiReservaPct').textContent = 'Reserva de imposto (' + cfg.taxPct + '%)';
+  $('kpiReservaPct').textContent = 'Reserva de imposto (' + cfg.taxPct +
+    '% do líquido)' + pctTxt(t.reserva, t.gross, 'do bruto');
+  kpiLabel('kpiTaxasPct', 'taxas das plataformas', t.fee, t.gross, 'do bruto');
+  kpiLabel('kpiLiquidoPct', 'líquido plataforma', t.netPlataforma, t.gross, 'do bruto');
+  kpiLabel('kpiLucroPct', 'lucro líquido', t.lucro, t.gross, 'do bruto');
   $('kpiReserva').textContent = fmtBRL(t.reserva);
   $('kpiLucro').textContent = fmtBRL(t.lucro);
   $('kpiLucro').className = 'kpi-value' +
@@ -1264,14 +1753,17 @@ function renderHome() {
   var bumpEl = $('bumpLine');
   if (bumpEl) bumpEl.textContent = t.count
     ? 'Order bump: ' + bs.bumps + ' de ' + bs.sales + ' vendas (' + fmtPct(bs.bumpRate) +
-      ') · ticket médio ' + fmtBRL(bs.ticketMedio) +
+      ' das vendas — de cada 100 vendas, ' + Math.round((bs.bumpRate || 0) * 100) +
+      ' levaram bump) · ticket médio ' + fmtBRL(bs.ticketMedio) +
       ' · líquido por venda ' + fmtBRL(bs.liquidoPorVenda) +
       ' · lucro por venda ' + fmtBRL(bs.lucroPorVenda)
     : 'Order bump, ticket médio e líquido por venda aparecem aqui na primeira venda.';
   var refEl = $('refundLine');
   if (refEl) refEl.textContent = t.refundCount
     ? '↩️ Reembolsos: ' + t.refundCount + ' venda(s), ' + fmtBRL(t.refundGross) +
-      ' bruto — fora dos totais acima.'
+      ' bruto' + pctTxt(t.refundGross, t.gross + t.refundGross,
+        'das vendas brutas (incl. reembolsadas)') +
+      ' — fora dos totais acima.'
     : '';
 
   renderWidgets(t, adsBRL);
@@ -1284,27 +1776,48 @@ function renderHome() {
     return '<div class="card subcard"><div class="cardtitle">' + esc(p.product) + '</div>' +
       '<div class="grid2">' +
       miniKPI(p.count + '', 'vendas') + miniKPI(fmtBRL(p.gross), 'bruto') +
-      miniKPI(fmtBRL(p.netPlataforma), 'líquido plataforma') + miniKPI(fmtBRL(p.reserva), 'reserva') +
-      miniKPI(fmtBRL(p.lucro), 'lucro líquido') + miniKPI(fmtBRL(p.gastoAnuncios), 'gasto em anúncios') +
+      miniKPI(fmtBRL(p.fee), 'taxas' + pctTxt(p.fee, p.gross, 'do bruto')) +
+      miniKPI(fmtBRL(p.netPlataforma), 'líquido plataforma' + pctTxt(p.netPlataforma, p.gross, 'do bruto')) +
+      miniKPI(fmtBRL(p.reserva), 'reserva' + pctTxt(p.reserva, p.gross, 'do bruto')) +
+      miniKPI(fmtBRL(p.lucro), 'lucro líquido' + pctTxt(p.lucro, p.gross, 'do bruto')) +
+      miniKPI(fmtBRL(p.gastoAnuncios), 'gasto em anúncios (campanhas do produto)') +
       '</div><div class="highlight">Lucro após anúncios: <strong>' + fmtBRL(p.lucroAposAnuncios) + '</strong></div></div>';
   }).join('') : '<p class="muted">Nenhum produto com vendas ainda.</p>';
 
   renderProductPlatform();
+  renderChannelOrigin(t);
 
-  /* Por campanha (maiores gastos primeiro; sem conversão vão por último) */
+  /* Por campanha: UMA ficha por vez (maiores gastos primeiro; sem
+     conversão vão por último), navega pra próxima — nunca somadas. */
   var camps = state.campanhas.map(function (c) {
     return { c: c, m: campaignMetrics(c, state.vendas, cfg, state.adSpends) };
   }).sort(function (a, b) {
     var ga = a.m.gastoBRL == null ? -1 : a.m.gastoBRL;
     var gb = b.m.gastoBRL == null ? -1 : b.m.gastoBRL;
     return gb - ga;
-  }).slice(0, 3);
-  $('byCampaign').innerHTML = camps.length ? camps.map(function (x) {
-    return campaignCardHTML(x.c, x.m);
-  }).join('') : '<p class="muted">Nenhuma campanha ainda. Crie na aba Anúncios.</p>';
+  });
+  $('byCampaign').innerHTML = camps.length
+    ? fichaNavHTML('home', homeCampIdx, camps.length) +
+      campaignCardHTML(camps[clampIdx(homeCampIdx, camps.length)].c,
+        camps[clampIdx(homeCampIdx, camps.length)].m)
+    : '<p class="muted">Nenhuma campanha ainda. Crie na aba Anúncios.</p>';
 
-  /* Barras: lucro líquido dos últimos 6 meses (toca para ver o valor) */
-  var months = monthlyLucro(state.vendas, cfg, todayISO(), 6);
+  /* Barras: lucro líquido dos últimos 6 períodos (mês do
+     calendário ou ciclo; toca para ver o valor). O período fica
+     escrito no subtítulo e no detalhe da barra tocada. */
+  var cicloD = cycleCloseDay();
+  var perAtual = periodOfDate(todayISO(), cicloD);
+  var barsTitle = $('monthBarsTitle');
+  if (barsTitle) barsTitle.textContent = cicloD
+    ? 'Lucro líquido por período' : 'Lucro líquido por mês';
+  var barsSub = $('monthBarsSub');
+  if (barsSub) barsSub.textContent = cicloD
+    ? 'Últimos 6 períodos do seu ciclo (começa dia ' + cycleStartDay() +
+      ', fecha dia ' + cicloD + ') — período de agora: ' + perAtual.label +
+      '. Toque numa barra para ver o valor exato e o período dela.'
+    : 'Últimos 6 meses (mês do calendário; período de agora: ' +
+      perAtual.label + ') — toque numa barra para ver o valor exato.';
+  var months = monthlyLucro(state.vendas, cfg, todayISO(), 6, cicloD);
   var maxAbs = 0;
   months.forEach(function (mo) { maxAbs = Math.max(maxAbs, Math.abs(mo.lucro)); });
   $('monthBars').innerHTML = months.map(function (mo) {
@@ -1315,6 +1828,15 @@ function renderHome() {
       '<div class="bar' + (mo.lucro < 0 ? ' neg' : '') + '" style="height:' + h + '%"></div>' +
       '<div class="barlabel">' + mo.month.slice(5) + '/' + mo.month.slice(2, 4) + '</div></div>';
   }).join('');
+  var barsDetail = $('monthBarDetail');
+  if (barsDetail) {
+    var selMo = null;
+    months.forEach(function (mo) { if (mo.month === selectedBarMonth) selMo = mo; });
+    barsDetail.textContent = selMo
+      ? (cicloD ? 'Período ' : 'Mês ') + selMo.label + ': lucro ' +
+        fmtBRL(selMo.lucro) + ' · ' + selMo.count + ' venda(s).'
+      : '';
+  }
 
   var last = sortedByDateDesc(state.vendas).slice(0, 5);
   $('lastSales').innerHTML = last.length ? last.map(function (v) {
@@ -1327,7 +1849,9 @@ function renderHome() {
 function renderWidgets(t, adsBRL) {
   var host = $('widgetCards');
   if (!host) return;
-  var cfg = state.config, today = todayISO(), mes = today.slice(0, 7);
+  var cfg = state.config, today = todayISO();
+  var cicloD = cycleCloseDay();
+  var per = periodOfDate(today, cicloD);
   var vendasHoje = activeSales(state.vendas).filter(function (v) { return v.date === today; });
   var tHoje = totals(vendasHoje, cfg);
   var gastoHoje = 0, gastoHojeSemConv = 0;
@@ -1336,9 +1860,11 @@ function renderWidgets(t, adsBRL) {
     if (ins.breakEven.gastoHojeBRL != null) gastoHoje += ins.breakEven.gastoHojeBRL;
   });
   var doMes = state.vendas.filter(function (v) {
-    return String(v.date || '').slice(0, 7) === mes;
+    return periodKeyOf(v.date, cicloD) === per.key;
   });
   var tMes = totals(doMes, cfg);
+  var adsPer = periodAdSpendBRL(state.campanhas, state.adSpends, per.start, per.end);
+  var nomePer = cicloD ? 'período' : 'mês';
 
   function widget(id, label, value, valueClass, sub, detail) {
     var open = openWidget === id;
@@ -1359,18 +1885,44 @@ function renderWidgets(t, adsBRL) {
     var ins = campaignInsights(c, state.vendas, state.adSpends, cfg, today);
     return '<div class="rowitem"><div class="rowmain"><div class="rowtitle">' + esc(c.nome) + '</div>' +
       '<div class="rowsub">gastou ' + esc(gastoTxtByCurrency(ins.metrics.gastoByCurrency, ins.metrics.gastoBRL, c.moeda)) +
+      (ins.metrics.vendasBrutasTotal > 0 && ins.metrics.gastoBRL != null
+        ? pctTxt(ins.metrics.gastoBRL, ins.metrics.vendasBrutasTotal, 'das vendas brutas')
+        : ' · ainda sem venda') +
       ' · vendeu ' + fmtBRL(ins.metrics.receitaBruta) + ' (' + ins.metrics.numVendas + ' venda(s))</div></div>' +
       '<div class="rowside"><div class="rowvalue">' +
       (ins.sobrou != null ? fmtBRL(ins.sobrou) : '—') + '</div>' +
-      '<div class="rowsub">sobrou</div></div></div>';
+      '<div class="rowsub">sobrou' +
+      (ins.sobrou != null
+        ? pctTxt(ins.sobrou, ins.metrics.vendasBrutasTotal, 'das vendas brutas') : '') +
+      '</div></div></div>';
   }).join('') : '<p class="muted">Nenhuma campanha ainda.</p>';
-  var detalheMes = '<div class="grid2">' +
-    miniKPI(tMes.count + '', 'vendas no mês') +
-    miniKPI(fmtBRL(tMes.gross), 'bruto no mês') +
-    miniKPI(fmtBRL(tMes.fee), 'taxas no mês') +
-    miniKPI(fmtBRL(tMes.reserva), 'reserva (' + cfg.taxPct + '%)') +
-    miniKPI(fmtBRL(tMes.lucro), 'lucro no mês') +
-    miniKPI(fmtBRL(adsBRL), 'anúncios (total)') + '</div>';
+  var detalheMes = '<p class="muted">' +
+    (cicloD
+      ? 'Seu ciclo: começa dia ' + cycleStartDay() + ', fecha dia ' + cicloD +
+        ' — este período vai de ' + per.label + '. Para mudar, vá em ' +
+        '⚙️ Ajustes → 🗓️ Início e fechamento do seu ciclo.'
+      : 'Mês do calendário: ' + per.label + '. Se o seu mês começa e ' +
+        'fecha em outro dia, ajuste em ⚙️ Ajustes → 🗓️ Início e ' +
+        'fechamento do seu ciclo.') + '</p>' +
+    '<div class="grid2">' +
+    miniKPI(tMes.count + '', 'vendas no ' + nomePer) +
+    miniKPI(fmtBRL(tMes.gross), 'bruto no ' + nomePer) +
+    miniKPI(fmtBRL(tMes.fee), 'taxas no ' + nomePer +
+      pctTxt(tMes.fee, tMes.gross, 'do bruto do ' + nomePer)) +
+    miniKPI(fmtBRL(tMes.reserva), 'reserva (' + cfg.taxPct + '% do líquido)' +
+      pctTxt(tMes.reserva, tMes.gross, 'do bruto do ' + nomePer)) +
+    miniKPI(fmtBRL(tMes.lucro), 'lucro no ' + nomePer +
+      pctTxt(tMes.lucro, tMes.gross, 'do bruto do ' + nomePer)) +
+    miniKPI(fmtBRL(adsPer.gastoBRL), 'anúncios no ' + nomePer + ' (R$)') + '</div>' +
+    '<p class="muted">Anúncios do ' + nomePer + ': só os lançamentos diários ' +
+    'datados dentro de ' + per.label + ', convertidos pela taxa declarada ' +
+    'em cada campanha' +
+    (adsPer.semConversao
+      ? '; ' + adsPer.semConversao + ' lançamento(s) sem taxa de conversão ficaram fora'
+      : '') +
+    '. Gasto antigo de campanha sem data não entra aqui — ele continua no ' +
+    'total geral do painel. Cada campanha continua na sua conta, nunca ' +
+    'somada com outra na ficha dela.</p>';
 
   host.innerHTML =
     widget('hoje', 'Hoje · ' + fmtDateBR(today),
@@ -1380,9 +1932,10 @@ function renderWidgets(t, adsBRL) {
     widget('campanhas', 'Por campanha · sobrou (lucro − anúncio)',
       state.campanhas.length + (state.campanhas.length === 1 ? ' campanha' : ' campanhas'), '',
       'Cada campanha na sua conta — nunca somadas.', detalheCamp) +
-    widget('mes', 'Líquido do mês · ' + mes.slice(5) + '/' + mes.slice(0, 4),
+    widget('mes', (cicloD ? 'Líquido do período · ' : 'Líquido do mês · ') + per.label,
       fmtBRL(tMes.netPlataforma), moneyClass(tMes.netPlataforma),
-      tMes.count + ' venda(s) · lucro do mês ' + fmtBRL(tMes.lucro), detalheMes);
+      tMes.count + ' venda(s) · lucro do ' + nomePer + ' ' + fmtBRL(tMes.lucro) +
+        ' · anúncios do ' + nomePer + ' ' + fmtBRL(adsPer.gastoBRL), detalheMes);
 }
 
 function renderWeekCompare() {
@@ -1441,14 +1994,45 @@ function renderProductPlatform() {
     var cols = CHANNEL_KEYS.map(function (ch) {
       var n = p.byChannel[ch] || 0;
       var h = max > 0 ? Math.max(4, Math.round(n / max * 100)) : 4;
-      return '<div class="mc-col"><div class="barvalue" style="position:static">' + n + '</div>' +
+      return '<div class="mc-col"><div class="barvalue" style="position:static">' + n +
+        pctTxt(n, p.total, '') + '</div>' +
         '<div class="mc-bar plat" style="height:' + h + '%"></div>' +
         '<div class="mc-label">' + esc(CHANNELS[ch]) + '</div></div>';
     }).join('');
     return '<div class="card subcard"><div class="cardtitle">' + esc(p.product) + '</div>' +
       '<div class="rowsub">' + p.total + ' venda(s) no total</div>' +
       '<div class="minichart"><div class="mc-bars">' + cols + '</div>' +
-      '<div class="mc-legend">Quantidade de vendas em cada plataforma.</div></div></div>';
+      '<div class="mc-legend">Quantidade e % das vendas deste produto em cada plataforma.</div></div></div>';
+  }).join('');
+}
+
+/* Origem das vendas: Kiwify × Hotmart em baldes separados (spec
+   §2.3). Cada balde mostra bruto, % das vendas brutas totais (base
+   nomeada) e a quebra do próprio balde — valores nunca somados
+   numa linha só. */
+function renderChannelOrigin(t) {
+  var host = $('byChannel');
+  if (!host) return;
+  var list = channelSummaries(state.vendas, state.config);
+  if (!list.length) {
+    host.innerHTML = '<p class="muted">Sem vendas ainda — a origem por plataforma aparece na primeira venda.</p>';
+    return;
+  }
+  host.innerHTML = list.map(function (c) {
+    return '<div class="card subcard"><div class="cardtitle">' +
+      esc(CHANNELS[c.channel] || c.channel) + '</div>' +
+      '<div class="rowsub">' + c.count + ' venda(s)' +
+      (c.refundCount ? ' · ' + c.refundCount + ' reembolso(s) (' +
+        fmtBRL(c.refundGross) + ' bruto, fora da conta)' : '') + '</div>' +
+      '<div class="grid2">' +
+      miniKPI(fmtBRL(c.gross), 'bruto' +
+        pctTxt(c.gross, t.gross, 'das vendas brutas totais')) +
+      miniKPI(fmtBRL(c.fee), 'taxas' + pctTxt(c.fee, c.gross, 'do bruto da plataforma')) +
+      miniKPI(fmtBRL(c.netPlataforma), 'líquido plataforma' +
+        pctTxt(c.netPlataforma, c.gross, 'do bruto da plataforma')) +
+      miniKPI(fmtBRL(c.lucro), 'lucro líquido' +
+        pctTxt(c.lucro, c.gross, 'do bruto da plataforma')) +
+      '</div></div>';
   }).join('');
 }
 
@@ -1508,6 +2092,113 @@ function campaignChartsHTML(ins) {
   return html;
 }
 
+/* Quebra das vendas da campanha em % (spec §2.3): gasto, taxas,
+   reserva, reembolsos, lucro e sobrou — cada um % das vendas
+   brutas DESTA campanha (incl. reembolsadas, para a conta fechar:
+   taxas + reserva + reembolsos + lucro = vendas brutas). Sem
+   venda: gasto em valor com "ainda sem venda", nenhuma %. Barra de
+   proporção na cor do app (versão A): lucro sólido, taxas/reserva
+   em tons do acento, reembolso em creme — o acento nunca pinta o
+   valor nem a % (só a barra). */
+function campaignBreakdownHTML(m) {
+  var todo = m.vendasBrutasTotal;
+  if (!(todo > 0)) {
+    return '<p class="muted mt">Ainda sem venda nesta campanha — a quebra em % ' +
+      'das vendas aparece na primeira venda. O gasto acima fica só em valor, sem % sobre zero.</p>';
+  }
+  function line(label, cents, strong) {
+    return '<div class="brow"><span>' + label + '</span><span class="bval' +
+      (strong ? ' bstrong' : '') + '">' + fmtBRL(cents) +
+      ' <span class="bpct">' + formatarPorcento(cents, todo) + '</span></span></div>';
+  }
+  function seg(cents, cls) {
+    var w = Math.max(0, Math.min(100, cents / todo * 100));
+    return w > 0 ? '<span class="propseg ' + cls + '" style="width:' + w + '%"></span>' : '';
+  }
+  var base = m.reembolsoBruto > 0
+    ? 'das vendas brutas da campanha (incl. reembolsadas)'
+    : 'das vendas brutas da campanha';
+  return '<div class="breakdown"><div class="btitle">Quebra ' + base +
+    ' (' + fmtBRL(todo) + ')</div>' +
+    '<div class="propbar" aria-hidden="true">' +
+    seg(m.taxasAtribuidas, 'seg-taxas') + seg(m.reservaAtribuida, 'seg-reserva') +
+    seg(m.reembolsoBruto, 'seg-reembolso') + seg(m.lucroAtribuido, 'seg-lucro') +
+    '</div>' +
+    line('Taxas da plataforma', m.taxasAtribuidas) +
+    line('Reserva de imposto', m.reservaAtribuida) +
+    (m.reembolsoBruto > 0 ? line('Reembolsos', m.reembolsoBruto) : '') +
+    line('Lucro líquido (antes do anúncio)', m.lucroAtribuido, true) +
+    (m.gastoBRL != null
+      ? line('Gasto em anúncios', m.gastoBRL) +
+        line('Sobrou (lucro − anúncio)', m.resultado, true)
+      : '<p class="muted">Gasto sem conversão para R$ — % de gasto e de sobrou ficam indisponíveis.</p>') +
+    '</div>';
+}
+/* Caixa de decisão de UMA campanha em alerta de CPA (nunca soma
+   campanhas): pergunta curta + fatos com % nomeada + 2 botões
+   grandes. contexto 'home': só a pergunta pendente (respondeu,
+   some). contexto 'ficha': pergunta ou a linha dobrada do que foi
+   anotado, com desfazer. Sem alerta, nada. */
+function decisaoCampanhaHTML(c, ins, contexto) {
+  if (!ins || !ins.alertaCPA) return '';
+  var st = estadoDecisaoCampanha(decisoesCampanha, c.id, ins.alertaDias, todayISO());
+  var diasTxt = ins.alertaDias.map(fmtDateBR).join(' e ');
+  if (st.estado !== 'perguntar') {
+    if (contexto === 'home') return '';
+    var r = st.registro;
+    var feitaTxt = st.estado === 'pausar-anotado'
+      ? '✔️ Você decidiu pausar esta campanha em ' + fmtDateBR(r.registradoEm) +
+        ' — anotado só neste aparelho. O app não pausou nada no Meta: ' +
+        'pause lá no Gerenciador de Anúncios quando puder.'
+      : '⏰ Decisão adiada até ' + fmtDateBR(r.adiarAte) +
+        ' — a pergunta volta se o CPA continuar acima da margem.';
+    return '<div class="decisao-feita">' + esc(feitaTxt) + '<br>' +
+      '<button class="decisao-desfazer" type="button" data-decisao-desfazer="' +
+      esc(c.id) + '" data-decisao-dias="' + esc(ins.alertaDias.join(',')) +
+      '">Desfazer anotação</button></div>';
+  }
+  var fatos;
+  if (ins.cpa != null && ins.margem != null && ins.margem > 0) {
+    fatos = 'CPA desta campanha: ' + fmtBRL(ins.cpa) + ' por venda · ' +
+      'margem (o que sobra por venda): ' + fmtBRL(ins.margem) +
+      pctTxt(ins.cpa - ins.margem, ins.margem, 'acima da margem') + '.';
+  } else {
+    fatos = 'Nestes dias houve gasto de anúncio sem venda que cubra — ' +
+      'cada venda está custando mais do que sobra dela.';
+  }
+  var gastoPct = (ins.metrics.gastoBRL != null && ins.metrics.vendasBrutasTotal > 0)
+    ? ' Gasto total da campanha: ' + fmtBRL(ins.metrics.gastoBRL) +
+      pctTxt(ins.metrics.gastoBRL, ins.metrics.vendasBrutasTotal,
+        'das vendas brutas desta campanha') + '.'
+    : '';
+  return '<div class="decisao" data-decisao-caixa="' + esc(c.id) + '">' +
+    '<div class="decisao-titulo">⚠️ Decisão · ' + esc(c.nome) + '</div>' +
+    '<p class="decisao-pergunta">O CPA ficou acima da margem 2 dias seguidos (' +
+    esc(diasTxt) + '). Quer pausar esta campanha?</p>' +
+    '<p class="decisao-fatos">' + esc(fatos + gastoPct) + '</p>' +
+    '<p class="decisao-nota">O app não pausa nada sozinho e não mexe no Meta. ' +
+    '“Pausar” só anota a sua decisão neste aparelho, para você pausar lá; ' +
+    '“Decidir depois” esconde a pergunta até amanhã.</p>' +
+    '<div class="decisao-botoes">' +
+    '<button class="primary" type="button" data-decisao-escolha="pausar" ' +
+    'data-decisao-camp="' + esc(c.id) + '" data-decisao-dias="' +
+    esc(ins.alertaDias.join(',')) + '">Pausar</button>' +
+    '<button type="button" data-decisao-escolha="depois" ' +
+    'data-decisao-camp="' + esc(c.id) + '" data-decisao-dias="' +
+    esc(ins.alertaDias.join(',')) + '">Decidir depois</button>' +
+    '</div></div>';
+}
+/* Início: uma caixa por campanha em alerta pendente, cada uma na
+   sua conta (nunca somadas, nunca uma pergunta só para várias). */
+function renderDecisoesHome() {
+  var host = $('decisoesHome');
+  if (!host) return;
+  host.innerHTML = state.campanhas.map(function (c) {
+    var ins = campaignInsights(c, state.vendas, state.adSpends, state.config, todayISO());
+    return decisaoCampanhaHTML(c, ins, 'home');
+  }).join('');
+}
+
 function campaignCardHTML(c, m) {
   var ins = campaignInsights(c, state.vendas, state.adSpends, state.config, todayISO());
   m = ins.metrics;
@@ -1527,24 +2218,39 @@ function campaignCardHTML(c, m) {
   return '<div class="card subcard"><div class="cardtitle">✦ ' + esc(c.nome) + '</div>' +
     '<div class="rowsub">' + esc(c.produto) + ' · ' + period + '</div>' + rateTxt +
     '<div class="grid2">' +
-    miniKPI(gastoTxt, 'gastou') +
+    miniKPI(gastoTxt, 'gastou' + (m.gastoBRL != null && m.vendasBrutasTotal > 0
+      ? pctTxt(m.gastoBRL, m.vendasBrutasTotal, 'das vendas brutas')
+      : (m.vendasBrutasTotal > 0 ? '' : ' · ainda sem venda'))) +
     miniKPI(fmtBRL(m.receitaBruta), 'vendeu (bruto, ' + m.numVendas + ' venda(s))') +
-    miniKPI(m.resultado != null ? fmtBRL(m.resultado) : '—', 'sobrou (lucro − anúncio)') +
+    miniKPI(m.resultado != null ? fmtBRL(m.resultado) : '—', 'sobrou (lucro − anúncio)' +
+      (m.resultado != null ? pctTxt(m.resultado, m.vendasBrutasTotal, 'das vendas brutas') : '')) +
     miniKPI(ins.cpa != null ? fmtBRL(ins.cpa) : '—', 'CPA (gasto ÷ vendas)') +
     miniKPI(ins.margem != null ? fmtBRL(ins.margem) : '—',
       'margem: líquido médio por venda' + (ins.margemFonte === 'geral' ? ' (média geral)' : '')) +
     miniKPI(m.roas != null ? m.roas.toFixed(2).replace('.', ',') + '×' : '—', 'ROAS') +
     '</div>' +
+    campaignBreakdownHTML(m) +
     (m.numReembolsos ? '<p class="muted">↩️ ' + m.numReembolsos + ' reembolso(s) nesta campanha — fora das vendas acima.</p>' : '') +
     '<p class="muted mt">' + esc(beTxt) + '</p>' +
-    (ins.alertaCPA
-      ? '<div class="alertline">⚠️ CPA acima da margem 2 dias seguidos (' +
-        ins.alertaDias.map(fmtDateBR).join(' e ') + '): cada venda está custando mais do que sobra dela. Vale pausar ou ajustar a campanha.</div>'
-      : '') +
+    decisaoCampanhaHTML(c, ins, 'ficha') +
     funnelHTML(ins.funnel) +
     campaignChartsHTML(ins) +
     (m.gastoBRL == null ? '<p class="muted">Sem taxa de conversão para R$ — CPA, ROAS e sobrou ficam indisponíveis; o gasto aparece na moeda original. Declare a taxa na campanha para converter.</p>' : '') +
     '</div>';
+}
+
+function clampIdx(idx, len) {
+  if (!len) return 0;
+  return Math.max(0, Math.min(len - 1, idx || 0));
+}
+/* Navegação da ficha: anterior/próxima + "ficha X de N". */
+function fichaNavHTML(where, idx, len) {
+  if (len <= 1) return '';
+  var i = clampIdx(idx, len);
+  return '<div class="ficha-nav">' +
+    '<button type="button" data-camp-nav="' + where + ':prev"' + (i === 0 ? ' disabled' : '') + '>← Anterior</button>' +
+    '<span class="ficha-count">Ficha ' + (i + 1) + ' de ' + len + '<br>uma por vez, nunca somadas</span>' +
+    '<button type="button" data-camp-nav="' + where + ':next"' + (i === len - 1 ? ' disabled' : '') + '>Próxima →</button></div>';
 }
 
 function renderAnuncios() {
@@ -1582,11 +2288,14 @@ function renderAnuncios() {
   var list = state.campanhas.slice().sort(function (a, b) {
     return a.inicio < b.inicio ? 1 : -1;
   });
-  $('campaignList').innerHTML = list.length ? list.map(function (c) {
-    var m = campaignMetrics(c, state.vendas, state.config, state.adSpends);
-    return campaignCardHTML(c, m) +
-      '<div class="rowactions"><button class="del" type="button" data-del-campanha="' + esc(c.id) + '">apagar campanha</button></div>';
-  }).join('') : '<p class="muted">Nenhuma campanha registrada.</p>';
+  if (list.length) {
+    var cur = list[clampIdx(adsCampIdx, list.length)];
+    $('campaignList').innerHTML = fichaNavHTML('ads', adsCampIdx, list.length) +
+      campaignCardHTML(cur, campaignMetrics(cur, state.vendas, state.config, state.adSpends)) +
+      '<div class="rowactions"><button class="del" type="button" data-del-campanha="' + esc(cur.id) + '">apagar campanha</button></div>';
+  } else {
+    $('campaignList').innerHTML = '<p class="muted">Nenhuma campanha registrada.</p>';
+  }
 }
 
 function saleRowHTML(v, withDelete) {
@@ -1600,7 +2309,8 @@ function saleRowHTML(v, withDelete) {
         (isRefunded(v) ? ' · ↩️ reembolsada' : '') +
         (v.campaignId ? ' · ✦ ' + esc(campaignName(v.campaignId)) : '') + '</div>' +
       '<div class="rowmath">' + fmtBRL(b.gross) + ' → líquido ' + fmtBRL(b.netPlataforma) +
-        ' → lucro ' + fmtBRL(b.lucro) + '</div>' +
+        pctTxt(b.netPlataforma, b.gross, 'do bruto') +
+        ' → lucro ' + fmtBRL(b.lucro) + pctTxt(b.lucro, b.gross, 'do bruto') + '</div>' +
     '</div>' +
     '<div class="rowside"><div class="rowvalue">' + fmtBRL(b.lucro) + '</div>' +
     (withDelete ? '<button class="del" type="button" data-edit-venda="' + esc(v.id) + '">editar</button>' +
@@ -1659,6 +2369,70 @@ function fillConfigForm() {
   if ($('cPayoutEduzz')) $('cPayoutEduzz').value = c.payoutDays.eduzz;
 }
 
+/* ---- Cartão do ciclo (⚙️ Ajustes) ---- */
+var MONTH_NAMES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
+  'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+function fillCycleForm() {
+  var cs = $('cfgCycleStartDay'), cd = $('cfgCycleCloseDay');
+  if (cs) cs.value = cycleStartDay() || '';
+  if (cd) cd.value = cycleCloseDay() || '';
+  renderCycleExample();
+  var st = $('cfgCycleStatus');
+  if (st) st.textContent = cycleCloseDay()
+    ? 'Hoje vale o seu ciclo: começa dia ' + cycleStartDay() + ', fecha dia ' +
+      cycleCloseDay() + ' — período de agora: ' + periodOfDate(todayISO()).label + '.'
+    : 'Hoje vale o mês do calendário (dia 1 ao último dia) — período de agora: ' +
+      periodOfDate(todayISO()).label + '.';
+}
+/* Exemplo ao vivo: o campo que a pessoa mexeu manda, o outro
+   acompanha; mostra o período de agora com datas reais, antes de
+   salvar. */
+function renderCycleExample(source) {
+  var el = $('cfgCycleExample');
+  var startInput = $('cfgCycleStartDay'), closeInput = $('cfgCycleCloseDay');
+  if (!el || !startInput || !closeInput) return;
+  if (source === 'start') {
+    var sv = parseInt(startInput.value, 10);
+    if (sv >= 1 && sv <= 31) closeInput.value = cycleCloseDayForStart(sv);
+    else if (!String(startInput.value).trim()) closeInput.value = '';
+  } else if (source === 'close') {
+    var cv = parseInt(closeInput.value, 10);
+    if (cv >= 1 && cv <= 31) startInput.value = cycleStartDayForClose(cv);
+    else if (!String(closeInput.value).trim()) startInput.value = '';
+  }
+  var v = parseInt(closeInput.value, 10);
+  if (!(v >= 1 && v <= 31)) {
+    el.textContent = 'Sem dias escolhidos: vale o mês do calendário, do dia 1 ao último dia do mês.';
+    return;
+  }
+  var per = periodOfDate(todayISO(), v);
+  el.textContent = 'Exemplo: começando no dia ' + cycleStartDayForClose(v) +
+    ' e fechando no dia ' + v + ', o período de agora vai de ' +
+    (+per.start.slice(8, 10)) + ' de ' + MONTH_NAMES[+per.start.slice(5, 7) - 1] +
+    ' a ' + (+per.end.slice(8, 10)) + ' de ' + MONTH_NAMES[+per.end.slice(5, 7) - 1] +
+    '. Uma venda do dia de início já entra no período novo.';
+}
+/* Salva (ou limpa, v = null) o ciclo só neste aparelho e
+   redesenha os totais no período novo. Nada é apagado/movido. */
+function setCycleCloseDay(v) {
+  try {
+    if (v) {
+      localStorage.setItem('ven-cycleCloseDay', String(v));
+      localStorage.setItem('ven-cycleStartDay', String(cycleStartDayForClose(v)));
+    } else {
+      localStorage.removeItem('ven-cycleCloseDay');
+      localStorage.removeItem('ven-cycleStartDay');
+    }
+  } catch (e) {}
+  selectedBarMonth = null;
+  fillCycleForm();
+  renderAll();
+  showToast(v
+    ? '✔️ Seu mês: começa dia ' + cycleStartDayForClose(v) + ', fecha dia ' + v +
+      ' — os totais agora somam nesse período.'
+    : '✔️ Voltou pro mês do calendário (dia 1 ao último dia).');
+}
+
 function renderAll() {
   renderHome();
   renderVendas();
@@ -1673,7 +2447,32 @@ function showView(name) {
     $('view-' + v).classList.toggle('hidden', v !== name);
     $('tab-' + v).classList.toggle('on', v === name);
   });
+  var fab = $('fabWrap');
+  if (fab) fab.classList.toggle('hidden', name !== 'home');
+  closeFabMenu();
   window.scrollTo(0, 0);
+}
+/* Confirmação simples do registro (loop deixa→ação→recompensa sem
+   casino: sem streak, sem confete, sem notificação). */
+var toastTimer = null;
+function showToast(msg) {
+  var el = $('toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { el.classList.add('hidden'); }, 4000);
+}
+function closeFabMenu() {
+  var menu = $('fabMenu'), btn = $('fabPlus');
+  if (menu) menu.classList.add('hidden');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+}
+/* Registrou → volta pro Início com o semáforo e a % já atualizados
+   na hora (renderAll roda antes) + confirmação simples. */
+function confirmAndGoHome(msg) {
+  showView('home');
+  showToast(msg);
 }
 
 /* Select de campanhas do formulário de venda: só campanhas cujo
@@ -1725,6 +2524,44 @@ function bindEvents() {
     $('tab-' + v).addEventListener('click', function () { showView(v); });
   });
 
+  /* Botão ＋ do polegar: abre o menu e leva ao fluxo existente. */
+  var fabBtn = $('fabPlus');
+  if (fabBtn) fabBtn.addEventListener('click', function () {
+    var menu = $('fabMenu');
+    var open = menu.classList.contains('hidden');
+    menu.classList.toggle('hidden', !open);
+    fabBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+  document.querySelectorAll('[data-fab-go]').forEach(function (el) {
+    el.addEventListener('click', function () {
+      var go = el.getAttribute('data-fab-go');
+      showView(go);
+      var focusId = go === 'vendas' ? 'vGross' : go === 'anuncios' ? 'gAmount' : 'dDesc';
+      var f = $(focusId);
+      if (f && f.focus) f.focus();
+    });
+  });
+  /* Deslizar a ficha de campanha pra próxima/anterior (toque). */
+  var touchX = null;
+  document.addEventListener('touchstart', function (ev) {
+    touchX = ev.touches && ev.touches[0] ? ev.touches[0].clientX : null;
+  }, { passive: true });
+  document.addEventListener('touchend', function (ev) {
+    if (touchX == null) return;
+    var endX = ev.changedTouches && ev.changedTouches[0]
+      ? ev.changedTouches[0].clientX : touchX;
+    var dx = endX - touchX;
+    touchX = null;
+    if (Math.abs(dx) < 60) return;
+    var card = ev.target && ev.target.closest
+      ? ev.target.closest('#byCampaign, #campaignList') : null;
+    if (!card) return;
+    var dir = dx < 0 ? 1 : -1;
+    if (card.id === 'byCampaign') homeCampIdx = clampIdx(homeCampIdx + dir, state.campanhas.length);
+    else adsCampIdx = clampIdx(adsCampIdx + dir, state.campanhas.length);
+    renderAll();
+  }, { passive: true });
+
   $('vDate').value = todayISO();
   $('vProduct').value = DEFAULT_PRODUCT;
   $('vGross').value = 47;
@@ -1743,6 +2580,7 @@ function bindEvents() {
       status: ($('vStatus') && $('vStatus').value === 'reembolsada')
         ? 'reembolsada' : 'aprovada'
     };
+    var eraEdicaoVenda = !!editingVendaId;
     if (editingVendaId) {
       state.vendas = state.vendas.map(function (v) {
         if (v.id !== editingVendaId) return v;
@@ -1756,7 +2594,11 @@ function bindEvents() {
       $('vGross').value = 47;
       refreshCampaignOptions();
     }
+    var eraEdicao = eraEdicaoVenda;
     saveState(); renderAll();
+    confirmAndGoHome(eraEdicao
+      ? '✔️ Alterações salvas — semáforo do dia atualizado.'
+      : '✔️ Venda registrada — semáforo do dia atualizado.');
   });
 
   /* Campanhas */
@@ -1808,6 +2650,9 @@ function bindEvents() {
     if (el) el.textContent = res.action === 'updated'
       ? '✔️ Gasto do dia atualizado (já existia lançamento manual desta campanha nesta data — nada foi duplicado).'
       : '✔️ Gasto do dia lançado.';
+    confirmAndGoHome(res.action === 'updated'
+      ? '✔️ Gasto do dia atualizado — semáforo do dia atualizado.'
+      : '✔️ Gasto do dia lançado — semáforo do dia atualizado.');
   });
 
   /* Importação do relatório da plataforma (CSV) */
@@ -1843,6 +2688,7 @@ function bindEvents() {
     }));
     saveState(); renderAll();
     $('dDesc').value = ''; $('dAmount').value = '';
+    confirmAndGoHome('✔️ Despesa registrada — semáforo do dia atualizado.');
   });
 
   $('sDate').value = todayISO();
@@ -1864,6 +2710,65 @@ function bindEvents() {
   document.addEventListener('click', function (ev) {
     var t = ev.target;
     if (!t || !t.getAttribute) return;
+    var decisaoBtn = t.closest ? t.closest('[data-decisao-escolha]') : null;
+    if (decisaoBtn) {
+      var dCamp = decisaoBtn.getAttribute('data-decisao-camp');
+      var dDias = String(decisaoBtn.getAttribute('data-decisao-dias') || '').split(',');
+      var dEscolha = decisaoBtn.getAttribute('data-decisao-escolha');
+      var dRes = registrarDecisaoCampanha(decisoesCampanha, dCamp, dDias, dEscolha, todayISO());
+      if (dRes.registro) {
+        decisoesCampanha = dRes.list;
+        saveDecisoes();
+        renderAll();
+        showToast(dEscolha === 'pausar'
+          ? '✔️ Decisão anotada neste aparelho — o app não pausou nada no Meta. Pause lá quando puder.'
+          : '⏰ Pergunta adiada até amanhã — nada foi alterado no Meta.');
+      }
+      return;
+    }
+    var desfazerBtn = t.closest ? t.closest('[data-decisao-desfazer]') : null;
+    if (desfazerBtn) {
+      decisoesCampanha = removerDecisaoCampanha(decisoesCampanha,
+        desfazerBtn.getAttribute('data-decisao-desfazer'),
+        String(desfazerBtn.getAttribute('data-decisao-dias') || '').split(','));
+      saveDecisoes();
+      renderAll();
+      showToast('Anotação desfeita — a pergunta voltou.');
+      return;
+    }
+    var footerBtn = t.closest ? t.closest('[data-footer-go]') : null;
+    if (footerBtn) {
+      showView(footerBtn.getAttribute('data-footer-go'));
+      return;
+    }
+    var panelBtn = t.closest ? t.closest('[data-home-panel]') : null;
+    if (panelBtn) {
+      var pname = panelBtn.getAttribute('data-home-panel');
+      openHomePanel = openHomePanel === pname ? null : pname;
+      renderHome();
+      if (openHomePanel) {
+        var panel = document.querySelector('[data-panel="' + openHomePanel + '"]');
+        if (panel && panel.scrollIntoView) {
+          try { panel.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
+        }
+      }
+      return;
+    }
+    if (t.closest && t.closest('[data-close-panel]')) {
+      openHomePanel = null;
+      renderHome();
+      window.scrollTo(0, 0);
+      return;
+    }
+    var navBtn = t.closest ? t.closest('[data-camp-nav]') : null;
+    if (navBtn && !navBtn.disabled) {
+      var parts = navBtn.getAttribute('data-camp-nav').split(':');
+      var step = parts[1] === 'next' ? 1 : -1;
+      if (parts[0] === 'home') homeCampIdx = clampIdx(homeCampIdx + step, state.campanhas.length);
+      else adsCampIdx = clampIdx(adsCampIdx + step, state.campanhas.length);
+      renderAll();
+      return;
+    }
     var widgetEl = t.closest ? t.closest('[data-widget]') : null;
     if (widgetEl) {
       var wid = widgetEl.getAttribute('data-widget');
@@ -1921,6 +2826,33 @@ function bindEvents() {
     else return;
     saveState(); renderAll();
   });
+
+  /* Cartão do ciclo (com guarda: HTML antigo em cache não tem os
+     campos novos — o resto do app segue funcionando). */
+  var cfgCycleStartEl = $('cfgCycleStartDay');
+  if (cfgCycleStartEl) cfgCycleStartEl.addEventListener('input', function () { renderCycleExample('start'); });
+  var cfgCycleCloseEl = $('cfgCycleCloseDay');
+  if (cfgCycleCloseEl) cfgCycleCloseEl.addEventListener('input', function () { renderCycleExample('close'); });
+  var cfgSaveCycleEl = $('cfgSaveCycle');
+  if (cfgSaveCycleEl) cfgSaveCycleEl.addEventListener('click', function () {
+    var rawStart = String(($('cfgCycleStartDay') || {}).value || '').trim();
+    var rawClose = String(($('cfgCycleCloseDay') || {}).value || '').trim();
+    if (!rawStart && !rawClose) { setCycleCloseDay(null); return; }
+    var s = parseInt(rawStart, 10), v = parseInt(rawClose, 10);
+    var startOk = s >= 1 && s <= 31 && String(s) === rawStart.replace(/^0+/, '');
+    var closeOk = v >= 1 && v <= 31 && String(v) === rawClose.replace(/^0+/, '');
+    if ((rawStart && !startOk) || (rawClose && !closeOk)) {
+      alert('Digite dias de 1 a 31 — ou deixe vazio pro mês do calendário.');
+      return;
+    }
+    if (startOk && closeOk && cycleCloseDayForStart(s) !== v) {
+      alert('O início é o dia seguinte ao fechamento (ex.: começa 26, fecha 25). Ajuste um dos dois.');
+      return;
+    }
+    setCycleCloseDay(closeOk ? v : cycleCloseDayForStart(s));
+  });
+  var cfgClearCycleEl = $('cfgClearCycle');
+  if (cfgClearCycleEl) cfgClearCycleEl.addEventListener('click', function () { setCycleCloseDay(null); });
 
   $('btnSaveConfig').addEventListener('click', function () {
     var taxPct = numVal('cTaxPct');
@@ -2377,8 +3309,10 @@ function renderVersionFooter(doc) {
 
 function init() {
   state = loadState();
+  decisoesCampanha = loadDecisoes();
   bindEvents();
   fillConfigForm();
+  fillCycleForm();
   fillDriveForm();
   renderAll();
   showView('home');
@@ -2433,7 +3367,22 @@ if (typeof module !== 'undefined' && module.exports) {
     campaignSpend: campaignSpend, addDaysISO: addDaysISO,
     campaignDailySeries: campaignDailySeries,
     campaignInsights: campaignInsights, bumpStats: bumpStats,
+    formatarPorcento: formatarPorcento, porcentoNumero: porcentoNumero,
+    channelSummaries: channelSummaries,
     payoutCalendar: payoutCalendar, weekCompare: weekCompare,
-    productPlatformCounts: productPlatformCounts
+    dayResult: dayResult,
+    sanitizeDecisaoCampanha: sanitizeDecisaoCampanha,
+    sanitizeDecisoesCampanha: sanitizeDecisoesCampanha,
+    registrarDecisaoCampanha: registrarDecisaoCampanha,
+    removerDecisaoCampanha: removerDecisaoCampanha,
+    estadoDecisaoCampanha: estadoDecisaoCampanha,
+    productPlatformCounts: productPlatformCounts,
+    cycleCloseDay: cycleCloseDay, cycleStartDay: cycleStartDay,
+    cycleStartDayForClose: cycleStartDayForClose,
+    cycleCloseDayForStart: cycleCloseDayForStart,
+    lastDayOfMonth: lastDayOfMonth, cycleClosingDay: cycleClosingDay,
+    periodKeyOf: periodKeyOf, periodRange: periodRange,
+    periodRangeLabel: periodRangeLabel, periodOfDate: periodOfDate,
+    periodAdSpendBRL: periodAdSpendBRL
   };
 }
