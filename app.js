@@ -17,7 +17,7 @@
 'use strict';
 
 /* ============ Constantes ============ */
-var APP_VERSION = '1.4.1'; /* publicada 2026-12-20 a pedido dele ("Publicar") */
+var APP_VERSION = '1.5.0'; /* gate pago 2026-12-24 */ /* publicada 2026-12-20 a pedido dele ("Publicar") */
 var LS_KEY = 'ven-state';
 var DEFAULT_PRODUCT = 'Miniguia — Chegada ao Japão sem perrengue';
 var CHANNELS = { kiwify: 'Kiwify', hotmart: 'Hotmart', eduzz: 'Eduzz' };
