@@ -1,9 +1,10 @@
 /* Salro Vendas — service worker: network-first, offline fallback */
-const CACHE = 'salro-vendas-v1-4-1';
+const CACHE = 'salro-vendas-v1-5-0';
 const SHELL = [
   './',
   './index.html',
   './app.js',
+  './gate.js',
   './styles.css',
   './manifest.webmanifest',
   './IMG_6787.png',
