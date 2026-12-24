@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="styles.css">
 <script src="gate.js"></script>
 <!-- salro-olho-valores:inicio -->
-<script>try{if(localStorage.getItem('salro-valores-ocultos')==='1')document.documentElement.classList.add('salro-ocultando-inicio')}catch(e){}</script>
+<script>try{if(localStorage.getItem('salro-valores-ocultos')==='1')document.documentElement.classList.add('salro-ocultando-inicio')}catch(e){/* armazenamento do aparelho indisponível: segue sem travar a tela */}</script>
 <style>
 html.salro-ocultando-inicio body{opacity:0}
 .salro-eye-btn{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:8px 11px;border-radius:999px;border:1px solid rgba(127,127,127,.5);background:rgba(255,255,255,.94);color:var(--texto-principal,#091835);font:inherit;font-size:13px;font-weight:700;line-height:1;cursor:pointer;flex:none}
@@ -556,7 +556,7 @@ body.salro-valores-ocultos img:not(header img){filter:blur(12px)}
 'use strict';
 var KEY='salro-valores-ocultos';
 var hidden=false;
-try{hidden=localStorage.getItem(KEY)==='1'}catch(e){}
+try{hidden=localStorage.getItem(KEY)==='1'}catch(e){/* armazenamento do aparelho indisponível: segue sem travar a tela */}
 var originals=new WeakMap(), attrOriginals=new WeakMap();
 var HAS=/[0-9\uFF10-\uFF19]/, DIGITS=/[0-9\uFF10-\uFF19]/g;
 function maskText(s){return s.replace(DIGITS,'\u2022')}
@@ -637,7 +637,7 @@ function apply(){
 }
 function setHidden(next,save){
   hidden=!!next;
-  if(save!==false){try{localStorage.setItem(KEY,hidden?'1':'0')}catch(e){}}
+  if(save!==false){try{localStorage.setItem(KEY,hidden?'1':'0')}catch(e){/* armazenamento do aparelho indisponível: segue sem travar a tela */}}
   apply();
 }
 btn.addEventListener('click',function(){setHidden(!hidden);});

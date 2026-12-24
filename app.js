@@ -17,7 +17,7 @@
 'use strict';
 
 /* ============ Constantes ============ */
-var APP_VERSION = '1.5.0'; /* gate pago 2026-12-24 */ /* publicada 2026-12-20 a pedido dele ("Publicar") */
+var APP_VERSION = '1.5.1'; /* gate pago 2026-12-24 */ /* publicada 2026-12-20 a pedido dele ("Publicar") */
 var LS_KEY = 'ven-state';
 var DEFAULT_PRODUCT = 'Miniguia — Chegada ao Japão sem perrengue';
 var CHANNELS = { kiwify: 'Kiwify', hotmart: 'Hotmart', eduzz: 'Eduzz' };
@@ -174,7 +174,7 @@ function cycleStartDay() {
   try {
     var n = parseInt(localStorage.getItem('ven-cycleStartDay'), 10);
     if (n >= 1 && n <= 31 && cycleCloseDayForStart(n) === D) return n;
-  } catch (e) {}
+  } catch (e) {/* armazenamento do aparelho indisponível: segue sem travar a tela */}
   return cycleStartDayForClose(D);
 }
 function toISODate(y, m1, d) { return y + '-' + pad2(m1) + '-' + pad2(d); }
@@ -1599,7 +1599,7 @@ function loadDecisoes() {
 function saveDecisoes() {
   try {
     localStorage.setItem(DECISOES_KEY, JSON.stringify(decisoesCampanha));
-  } catch (e) {}
+  } catch (e) {/* dado guardado inválido: segue com o padrão seguro */}
 }
 function loadState() {
   try {
@@ -1609,7 +1609,7 @@ function loadState() {
   return sanitizeState(null);
 }
 function saveState() {
-  try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {}
+  try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {/* dado guardado inválido: segue com o padrão seguro */}
   /* Sincronização automática (v1.2): toda gravação agenda a subida.
      scheduleAutoSync tem as próprias guardas (só agenda depois do
      sync de abertura e nunca enquanto aplica a nuvem).
@@ -2423,7 +2423,7 @@ function setCycleCloseDay(v) {
       localStorage.removeItem('ven-cycleCloseDay');
       localStorage.removeItem('ven-cycleStartDay');
     }
-  } catch (e) {}
+  } catch (e) {/* armazenamento do aparelho indisponível: segue sem travar a tela */}
   selectedBarMonth = null;
   fillCycleForm();
   renderAll();
@@ -2749,7 +2749,7 @@ function bindEvents() {
       if (openHomePanel) {
         var panel = document.querySelector('[data-panel="' + openHomePanel + '"]');
         if (panel && panel.scrollIntoView) {
-          try { panel.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
+          try { panel.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {/* erro opcional ignorado de propósito: o fluxo principal segue */}
         }
       }
       return;
@@ -3147,13 +3147,13 @@ function autoSyncIsDirty() {
 function autoSyncMarkDirty() {
   if (!autoSyncReady || autoSyncApplyingRemote || !autoSyncConfigured()) return;
   autoSyncDirtySeq++;
-  try { localStorage.setItem('ven-driveDirty', '1'); } catch (e) {}
+  try { localStorage.setItem('ven-driveDirty', '1'); } catch (e) {/* armazenamento do aparelho indisponível: segue sem travar a tela */}
   renderSyncPill();
 }
 function autoSyncClearDirty(seq) {
   /* Só limpa se nada novo foi gravado durante a subida. */
   if (seq !== autoSyncDirtySeq) return;
-  try { localStorage.removeItem('ven-driveDirty'); } catch (e) {}
+  try { localStorage.removeItem('ven-driveDirty'); } catch (e) {/* armazenamento do aparelho indisponível: segue sem travar a tela */}
   autoSyncFailed = false;
 }
 
@@ -3317,7 +3317,7 @@ function init() {
   renderAll();
   showView('home');
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js').catch(function () {});
+    navigator.serviceWorker.register('sw.js').catch(function () {/* sem service worker: o app segue online do mesmo jeito */});
   }
   /* Sincronização automática (v1.2): baixa e junta ao abrir; app
      indo pro fundo com subida agendada → sobe na hora. */
