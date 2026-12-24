@@ -17,7 +17,7 @@
 'use strict';
 
 /* ============ Constantes ============ */
-var APP_VERSION = '1.5.1'; /* gate pago 2026-12-24 */ /* publicada 2026-12-20 a pedido dele ("Publicar") */
+var APP_VERSION = '1.5.2'; /* ciclo 16→15, migração única */ /* gate pago 2026-12-24 */ /* publicada 2026-12-20 a pedido dele ("Publicar") */
 var LS_KEY = 'ven-state';
 var DEFAULT_PRODUCT = 'Miniguia — Chegada ao Japão sem perrengue';
 var CHANNELS = { kiwify: 'Kiwify', hotmart: 'Hotmart', eduzz: 'Eduzz' };
@@ -160,6 +160,22 @@ function pctTxt(parte, todo, base) {
    do período, barras de lucro e a linha do período no Excel).
    Campanha continua na conta dela, nunca somada com outra: o
    ciclo não recorta ficha/CPA/decisão de campanha. */
+/* Correção única do ciclo (v1.5.2): o holerite fecha dia 15 e paga
+   dia 25 — o ciclo certo é 16→15, não 26→25. Quem estava com
+   fechamento 25 passa uma única vez para 15 (início 16); a flag
+   ven-cycleFix1615 impede repetir, então voltar para 25 nos
+   Ajustes depois fica como a pessoa escolher. Dados intactos:
+   só as duas chaves do ciclo mudam, nenhum lançamento é tocado. */
+(function fixCycle1615Once() {
+  try {
+    if (localStorage.getItem('ven-cycleFix1615')) return;
+    if (localStorage.getItem('ven-cycleCloseDay') === '25') {
+      localStorage.setItem('ven-cycleCloseDay', '15');
+      localStorage.setItem('ven-cycleStartDay', '16');
+    }
+    localStorage.setItem('ven-cycleFix1615', '1');
+  } catch (e) { /* armazenamento indisponível: segue sem travar a tela */ }
+})();
 function cycleCloseDay() {
   try {
     var n = parseInt(localStorage.getItem('ven-cycleCloseDay'), 10);
