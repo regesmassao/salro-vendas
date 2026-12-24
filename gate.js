@@ -75,7 +75,23 @@
     document.documentElement.classList.remove('salro-travado');
     var t = document.getElementById('salroTrava');
     if (t) t.remove();
+    /* F-001: avisa o loader para buscar/executar o código após o login. */
+    try { window.dispatchEvent(new CustomEvent('salro-liberado')); } catch (e) { /* navegador antigo: recarregar a página resolve */ }
   }
+  /* F-001: o loader pede a trava quando o servidor nega o código (401/403).
+     Trava mesmo com dados locais (reembolso/sem compra) — dados não são
+     apagados, só o app não abre até entrar com a conta certa. */
+  window.SalroGate = {
+    mostrarTrava: function (motivo) {
+      document.documentElement.classList.add('salro-travado');
+      var aviso = document.getElementById('salroAvisoConta');
+      if (aviso) aviso.remove();
+      var atual = document.getElementById('salroTrava');
+      if (atual && !motivo) return;
+      if (atual) atual.remove();
+      quandoPronto(function () { mostrarTrava(motivo || ''); });
+    }
+  };
   function quandoPronto(fn) {
     if (document.readyState !== 'loading') fn();
     else document.addEventListener('DOMContentLoaded', fn);
