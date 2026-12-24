@@ -65,11 +65,11 @@
         var v = localStorage.getItem(CHAVES_DADOS[i]) || '';
         if (v.trim() && v !== '{}' && v !== '[]' && v !== 'null') return true;
       }
-    } catch (e) {}
+    } catch (e) {/* armazenamento do aparelho indisponível: segue sem travar a tela */}
     return false;
   }
   function salvarConta(email, token) {
-    try { localStorage.setItem('sm-conta', JSON.stringify({ email: email, token: token })); } catch (e) {}
+    try { localStorage.setItem('sm-conta', JSON.stringify({ email: email, token: token })); } catch (e) {/* armazenamento do aparelho indisponível: segue sem travar a tela */}
   }
   function liberar() {
     document.documentElement.classList.remove('salro-travado');
@@ -88,7 +88,7 @@
   var m = /[#&]acesso=([A-Za-z0-9_-]{20,128})/.exec(location.hash || '');
   if (m) {
     document.documentElement.classList.add('salro-travado');
-    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {/* navegação opcional falhou: a tela atual continua válida */}
     post('/conta/link-magico', { token: m[1] }).then(function (x) {
       if (x.status === 200 && x.d.token) { salvarConta(x.d.email, x.d.token); return confirmar(x.d.token); }
       return { ok: false, motivo: (x.d && x.d.erro) || 'Este link já foi usado ou venceu. Peça um novo abaixo.' };
@@ -136,7 +136,7 @@
   }
 
   function avisoExistente() {
-    try { if (sessionStorage.getItem('salro-aviso-conta-' + PRODUTO)) return; } catch (e) {}
+    try { if (sessionStorage.getItem('salro-aviso-conta-' + PRODUTO)) return; } catch (e) {/* armazenamento do aparelho indisponível: segue sem travar a tela */}
     if (document.getElementById('salroAvisoConta')) return;
     var b = document.createElement('div');
     b.className = 'salroAvisoConta'; b.id = 'salroAvisoConta';
@@ -145,7 +145,7 @@
       '<button type="button" id="salroAvisoFechar" aria-label="Fechar aviso">✕</button>';
     document.body.appendChild(b);
     document.getElementById('salroAvisoFechar').onclick = function () {
-      try { sessionStorage.setItem('salro-aviso-conta-' + PRODUTO, '1'); } catch (e) {}
+      try { sessionStorage.setItem('salro-aviso-conta-' + PRODUTO, '1'); } catch (e) {/* armazenamento do aparelho indisponível: segue sem travar a tela */}
       b.remove();
     };
     document.getElementById('salroAvisoEntrar').onclick = function () { b.remove(); mostrarTrava(''); };
@@ -233,6 +233,6 @@
           entrarCom(x.d.token, x.d.email);
         }).catch(function () { msg('Sem internet agora. Tente de novo daqui a pouco.'); });
     };
-    try { $('salroEmailLink').focus(); } catch (e) {}
+    try { $('salroEmailLink').focus(); } catch (e) {/* erro opcional ignorado de propósito: o fluxo principal segue */}
   }
 })();
