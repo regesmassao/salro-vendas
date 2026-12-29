@@ -1,0 +1,81 @@
+name: Notify shared project status
+
+on:
+  push:
+    branches: ["main"]
+  issues:
+    types: [closed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shared-project-status-salro-vendas
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send factual event to central project memory
+        env:
+          PROJECT_STATUS_TOKEN: ${{ secrets.PROJECT_STATUS_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_PATH: ${{ github.event_path }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          SOURCE_REPO: "regesmassao/salro-vendas"
+          DEFAULT_BRANCH: "main"
+        run: |
+          if [ -z "$PROJECT_STATUS_TOKEN" ]; then
+            if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+              echo "PROJECT_STATUS_TOKEN is required for a manual connection test." >&2
+              exit 1
+            fi
+            echo "PROJECT_STATUS_TOKEN is not configured; event skipped with no secret exposure."
+            exit 0
+          fi
+          python3 - <<'PYTHON'
+          import json, os, urllib.request
+          from datetime import datetime, timezone
+          with open(os.environ["EVENT_PATH"], encoding="utf-8") as f:
+              source = json.load(f)
+          kind = os.environ["EVENT_NAME"]
+          if kind == "push":
+              branch = source.get("ref", "").removeprefix("refs/heads/")
+              if branch != os.environ["DEFAULT_BRANCH"]:
+                  raise SystemExit("Refusing a push outside the configured default branch")
+              commit = source.get("head_commit") or {}
+              event = {"kind": "push", "branch": branch, "sha": source.get("after", ""),
+                       "message": commit.get("message", ""),
+                       "timestamp": commit.get("timestamp") or datetime.now(timezone.utc).isoformat()}
+          elif kind == "issues":
+              issue = source.get("issue") or {}
+              if issue.get("pull_request"):
+                  print("Pull request closure is not recorded as an issue event.")
+                  raise SystemExit(0)
+              if issue.get("state") != "closed":
+                  raise SystemExit("Issue is not closed")
+              event = {"kind": "issue_closed", "timestamp": source.get("updated_at") or datetime.now(timezone.utc).isoformat(),
+                       "issue": {"number": issue.get("number"), "title": issue.get("title", ""),
+                                 "state_reason": issue.get("state_reason"), "is_pull_request": False}}
+          elif kind == "workflow_dispatch":
+              event = {"kind": "connection_test", "timestamp": datetime.now(timezone.utc).isoformat()}
+          else:
+              raise SystemExit("Unsupported event")
+          slug = os.environ["SOURCE_REPO"].split("/", 1)[1].lstrip("-")
+          payload = {"event_type": "project_status_event", "client_payload": {
+              "schema_version": 1, "source_repo": os.environ["SOURCE_REPO"],
+              "event_id": f"project-{slug}-{os.environ['RUN_ID']}-{os.environ['RUN_ATTEMPT']}", "event": event}}
+          request = urllib.request.Request(
+              "https://api.github.com/repos/regesmassao/ai-project-memory/dispatches",
+              data=json.dumps(payload).encode(), method="POST", headers={
+                  "Authorization": "Bearer " + os.environ["PROJECT_STATUS_TOKEN"],
+                  "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28",
+                  "Content-Type": "application/json"})
+          with urllib.request.urlopen(request, timeout=20) as response:
+              if response.status != 204:
+                  raise SystemExit(f"Unexpected GitHub API status: {response.status}")
+          print(f"Dispatched {event['kind']} event for {os.environ['SOURCE_REPO']}.")
+          PYTHON
