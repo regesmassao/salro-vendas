@@ -22,7 +22,6 @@ jobs:
         env:
           PROJECT_STATUS_TOKEN: ${{ secrets.PROJECT_STATUS_TOKEN }}
           EVENT_NAME: ${{ github.event_name }}
-          EVENT_PATH: ${{ github.event_path }}
           RUN_ID: ${{ github.run_id }}
           RUN_ATTEMPT: ${{ github.run_attempt }}
           SOURCE_REPO: "regesmassao/salro-vendas"
@@ -39,7 +38,7 @@ jobs:
           python3 - <<'PYTHON'
           import json, os, urllib.request
           from datetime import datetime, timezone
-          with open(os.environ["EVENT_PATH"], encoding="utf-8") as f:
+          with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as f:
               source = json.load(f)
           kind = os.environ["EVENT_NAME"]
           if kind == "push":
