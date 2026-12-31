@@ -9,13 +9,13 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Salro Vendas">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="manifest" href="/salro-vendas/manifest.webmanifest?v=1.5.8">
-<link rel="icon" href="/salro-vendas/icon.svg?v=1.5.8" type="image/svg+xml">
-<link rel="icon" href="/salro-vendas/icon-192.png?v=1.5.8" type="image/png" sizes="192x192">
-<link rel="apple-touch-icon" href="/salro-vendas/icon-180.png?v=1.5.8" sizes="180x180">
-<link rel="stylesheet" href="styles.css?v=1.5.8">
+<link rel="manifest" href="/salro-vendas/manifest.webmanifest?v=1.5.9">
+<link rel="icon" href="/salro-vendas/icon.svg?v=1.5.9" type="image/svg+xml">
+<link rel="icon" href="/salro-vendas/icon-192.png?v=1.5.9" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/salro-vendas/icon-180.png?v=1.5.9" sizes="180x180">
+<link rel="stylesheet" href="styles.css?v=1.5.9">
 <script src="gate.js"></script>
-<script>/* Tela de Inicio/offline (v1.5.8 OJO): o shell registra o SW no escopo absoluto; falha nunca trava o app. */
+<script>/* Tela de Inicio/offline (v1.5.9): o shell registra o SW no escopo absoluto; falha nunca trava o app. */
 if('serviceWorker' in navigator){var _prod=location.hostname==='regesmassao.github.io';navigator.serviceWorker.register(_prod?'/salro-vendas/sw.js':'sw.js',_prod?{scope:'/salro-vendas/'}:undefined).catch(function(){/* sem SW abre igual, so sem copia offline */});}</script>
 <!-- salro-olho-valores:inicio -->
 <script>try{if(localStorage.getItem('salro-valores-ocultos')==='1')document.documentElement.classList.add('salro-ocultando-inicio')}catch(e){/* armazenamento do aparelho indisponível: segue sem travar a tela */}</script>
@@ -36,9 +36,18 @@ body.salro-valores-ocultos img:not(header img){filter:blur(12px)}
 <!-- salro-olho-valores:fim-head -->
 <style>
 /* Chave secreta da nuvem (v1.5.5, olho 48px no OJO v1.5.8): campo mascarado + olho rotulado ao lado */
-.secret-field{display:flex;gap:8px;align-items:stretch}
+.secret-field{display:flex;gap:6px;align-items:stretch}
 .secret-field input{flex:1 1 auto;min-width:0}
 .secret-eye{flex:none}
+/* Quadradinhos copiar/colar (v1.5.9, regra do Reges 2026-12-31): dois
+   botoes pequenos ao lado de CADA campo; nada de botao gigante escrito. */
+.copy-field{display:flex;gap:6px;align-items:stretch}
+.copy-field input{flex:1 1 auto;min-width:0}
+.mini-copy{flex:none;width:44px;min-height:44px;padding:4px 2px;border-radius:10px;border:1px solid rgba(127,127,127,.5);background:rgba(255,255,255,.94);color:var(--texto-principal,#091835);font:inherit;font-size:10px;font-weight:700;line-height:1.1;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.mini-copy svg{width:17px;height:17px;flex:none}
+.mini-copy:active{background:#FBE5BF}
+.mini-copy:focus-visible{outline:3px solid var(--dourado-detalhe,#CD9264);outline-offset:2px}
+@media (prefers-reduced-motion:no-preference){.mini-copy{transition:transform .15s ease,background .15s ease}.mini-copy:active{transform:scale(.96)}}
 </style>
 </head>
 <body>
@@ -495,23 +504,25 @@ body.salro-valores-ocultos img:not(header img){filter:blur(12px)}
       <p class="muted">Backup na sua conta Google, pela mesma ponte dos outros apps Salro: um script guarda o backup no Drive e a Salro Central lê dele. O link e a chave ficam salvos só neste aparelho — nunca entram no backup. Enviar tem trava de segurança: se a nuvem tiver mais vendas que este aparelho, o app pede confirmação antes de sobrescrever. Com link e chave salvos, o app também sincroniza sozinho: baixa e junta ao abrir e ao voltar pra ele, e envia a cada lançamento, sem você precisar tocar nos botões. O selo ☁️ no topo mostra o estado: <strong>sincronizado</strong> com a hora, <strong>pendente</strong> quando há lançamento ainda não confirmado na nuvem (ele tenta de novo sozinho) e <strong>nuvem não ligada</strong> quando falta link ou chave.</p>
       <div class="field">
         <label for="driveUrl">Link do script</label>
-        <input id="driveUrl" type="url" placeholder="Cole o link do script (termina em /exec)">
+        <div class="copy-field">
+          <input id="driveUrl" type="url" placeholder="Cole o link do script (termina em /exec)">
+          <button id="driveUrlCopy" class="mini-copy" type="button" aria-label="Copiar o link do script" title="Copiar o link do script"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Copiar</span></button>
+          <button id="driveUrlPaste" class="mini-copy" type="button" aria-label="Colar no link do script" title="Colar no link do script"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg><span>Colar</span></button>
+        </div>
       </div>
       <div class="field">
         <label for="driveKey">Chave secreta</label>
         <div class="secret-field">
           <input id="driveKey" type="password" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="A mesma chave colocada no script">
+          <button id="driveKeyCopy" class="mini-copy" type="button" aria-label="Copiar a chave secreta" title="Copiar a chave secreta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Copiar</span></button>
+          <button id="driveKeyPaste" class="mini-copy" type="button" aria-label="Colar na chave secreta" title="Colar na chave secreta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg><span>Colar</span></button>
           <button id="driveKeyToggle" class="salro-eye-btn secret-eye" type="button" aria-controls="driveKey" aria-pressed="false" aria-label="Mostrar a chave secreta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg><span>Mostrar</span></button>
         </div>
         <p class="muted">A chave fica escondida com bolinhas. Toque em <strong>Mostrar</strong> só para conferir o que digitou; toque em <strong>Ocultar</strong> para esconder de novo.</p>
       </div>
       <button id="driveSave" class="big" type="button">Salvar link e chave</button>
-      <button id="driveCopyAccess" class="big mt" type="button">📋 Copiar acesso (link + chave)</button>
-      <div class="row gap mt">
-        <button id="driveCopyUrl" class="big grow" type="button">Copiar só o link</button>
-        <button id="driveCopyKey" class="big grow" type="button">Copiar só a chave</button>
-      </div>
-      <p class="muted mt">⚠️ <strong>Copiar acesso</strong> e <strong>Copiar só a chave</strong> incluem a <strong>chave secreta</strong>: trate como senha. Cole só na <strong>sua Central</strong> (⚙️ Conexões → Ponte do Vendas) ou guarde no app <strong>Senhas</strong> do iPhone. Não mande para ninguém, nem no chat. A chave continua escondida com bolinhas — copiar não mostra a chave na tela.</p>
+      <p class="muted mt">Ao lado de cada campo tem dois quadradinhos pequenos: <strong>Copiar</strong> copia só aquele campo e <strong>Colar</strong> cola só naquele campo. Depois de colar, toque em <strong>Salvar link e chave</strong>.</p>
+      <p class="muted mt">⚠️ Copiar a <strong>chave secreta</strong> é copiar uma senha: cole só na <strong>sua Central</strong> (⚙️ Conexões → Ponte do Vendas) ou guarde no app <strong>Senhas</strong> do iPhone. Não mande para ninguém, nem no chat. A chave continua escondida com bolinhas — copiar não mostra a chave na tela.</p>
       <p class="muted" id="driveCopyStatus" aria-live="polite"></p>
       <button id="driveUp" class="primary big mt" type="button">⬆️ Enviar para a nuvem</button>
       <button id="driveUpForce" class="big mt hidden" type="button">⚠️ Enviar mesmo assim</button>
@@ -696,10 +707,11 @@ document.addEventListener('visibilitychange',function(){if(document.hidden)setSh
 var save=document.getElementById('driveSave');
 if(save)save.addEventListener('click',function(){setShown(false);});
 paint(false);
-/* Copiar acesso (v1.5.7, issue #12): copia link + chave (ou so um deles)
-   para colar na Central/Senhas. O valor so e lido no toque explicito do
-   botao, vai direto para a area de transferencia e NUNCA e mostrado,
-   registrado em console ou gravado em outro lugar. */
+/* Quadradinhos copiar/colar (v1.5.9): cada campo tem o seu copiar e o
+   seu colar, bem pequenos ao lado dele; os botoes gigantes da v1.5.7
+   sairam. O valor so e lido no toque explicito, vai direto para a area
+   de transferencia e NUNCA e mostrado nem registrado. Colar escreve so
+   no campo tocado e pede o Salvar de sempre (sync intacto). */
 var urlInput=document.getElementById('driveUrl');
 var status=document.getElementById('driveCopyStatus');
 function say(msg){if(status)status.textContent=msg;}
@@ -715,34 +727,38 @@ function fallbackCopy(text){
   document.body.removeChild(ta);
   return ok;
 }
-function copyText(text,okMsg){
+function copyField(field,emptyMsg,okMsg){
+  var text=field?String(field.value||'').trim():'';
+  if(!text){say(emptyMsg);return;}
   function done(){setShown(false);say(okMsg);}
-  function fail(){setShown(false);say('Não consegui copiar neste aparelho. Toque em Mostrar, selecione a chave com o dedo e copie — depois toque em Ocultar.');}
+  function fail(){setShown(false);say('Não consegui copiar neste aparelho. Toque no campo, selecione com o dedo e copie — se for a chave, toque em Ocultar depois.');}
   if(navigator.clipboard&&navigator.clipboard.writeText){
     navigator.clipboard.writeText(text).then(done,function(){if(fallbackCopy(text))done();else fail();});
   }else if(fallbackCopy(text)){done();}else{fail();}
 }
-function values(){
-  return {url:urlInput?String(urlInput.value||'').trim():'',key:String(input.value||'').trim()};
+function pasteField(field,okMsg,manualMsg){
+  function put(text){
+    var v=String(text||'').trim();
+    if(!v){say('Não tinha nada copiado para colar aqui. Copie primeiro e toque em Colar de novo.');return;}
+    field.value=v;
+    try{field.dispatchEvent(new Event('input',{bubbles:true}));field.dispatchEvent(new Event('change',{bubbles:true}));}catch(e){/* campo ja recebeu o valor; evento e so aviso pra tela */}
+    setShown(false);
+    say(okMsg);
+  }
+  function manual(){
+    setShown(false);
+    if(field&&field.focus)field.focus();
+    say(manualMsg);
+  }
+  if(navigator.clipboard&&navigator.clipboard.readText){
+    navigator.clipboard.readText().then(put,manual);
+  }else{manual();}
 }
-var copyAccess=document.getElementById('driveCopyAccess');
-if(copyAccess)copyAccess.addEventListener('click',function(){
-  var v=values();
-  if(!v.url||!v.key){say('Falta o link ou a chave acima. Cole os dois, toque em Salvar link e chave e tente copiar de novo.');return;}
-  copyText('Link do script: '+v.url+'\nChave secreta: '+v.key,'✅ Acesso copiado (link + chave). Cole só na sua Central ou guarde no Senhas — trate como senha.');
-});
-var copyUrl=document.getElementById('driveCopyUrl');
-if(copyUrl)copyUrl.addEventListener('click',function(){
-  var v=values();
-  if(!v.url){say('Falta o link do script acima. Cole o link, salve e tente copiar de novo.');return;}
-  copyText(v.url,'✅ Link copiado. Cole em Central → ⚙️ Conexões → Ponte do Vendas (link do script).');
-});
-var copyKey=document.getElementById('driveCopyKey');
-if(copyKey)copyKey.addEventListener('click',function(){
-  var v=values();
-  if(!v.key){say('Falta a chave secreta acima. Cole a chave, salve e tente copiar de novo.');return;}
-  copyText(v.key,'✅ Chave copiada (sem mostrar na tela). Cole em Central → ⚙️ Conexões → Chave secreta do Vendas. Trate como senha.');
-});
+function wire(id,fn){var b=document.getElementById(id);if(b)b.addEventListener('click',fn);}
+wire('driveUrlCopy',function(){copyField(urlInput,'Falta o link do script acima. Cole o link, salve e tente copiar de novo.','✅ Link copiado (só o link). Cole em Central → ⚙️ Conexões → Ponte do Vendas (link do script).');});
+wire('driveUrlPaste',function(){pasteField(urlInput,'✅ Colado só no campo do link. Toque em Salvar link e chave para guardar.','Toque e segure dentro do campo do link e toque em Colar. Depois toque em Salvar link e chave.');});
+wire('driveKeyCopy',function(){copyField(input,'Falta a chave secreta acima. Cole a chave, salve e tente copiar de novo.','✅ Chave copiada (só a chave, sem mostrar na tela). Cole em Central → ⚙️ Conexões → Chave secreta do Vendas. ⚠️ Trate como senha: não mande para ninguém.');});
+wire('driveKeyPaste',function(){pasteField(input,'✅ Colado só no campo da chave (continua escondida). Toque em Salvar link e chave para guardar.','Toque e segure dentro do campo da chave e toque em Colar. Depois toque em Salvar link e chave.');});
 })();
 </script>
 </body>
