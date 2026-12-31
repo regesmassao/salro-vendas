@@ -9,10 +9,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Salro Vendas">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="manifest" href="/salro-vendas/manifest.webmanifest?v=1.5.6">
-<link rel="icon" href="/salro-vendas/icon.svg?v=1.5.6" type="image/svg+xml">
-<link rel="icon" href="/salro-vendas/icon-192.png?v=1.5.6" type="image/png" sizes="192x192">
-<link rel="apple-touch-icon" href="/salro-vendas/icon-180.png?v=1.5.6" sizes="180x180">
+<link rel="manifest" href="/salro-vendas/manifest.webmanifest?v=1.5.7">
+<link rel="icon" href="/salro-vendas/icon.svg?v=1.5.7" type="image/svg+xml">
+<link rel="icon" href="/salro-vendas/icon-192.png?v=1.5.7" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/salro-vendas/icon-180.png?v=1.5.7" sizes="180x180">
 <link rel="stylesheet" href="styles.css">
 <script src="gate.js"></script>
 <script>/* Tela de Inicio/offline (v1.5.6): o shell registra o SW no escopo absoluto; falha nunca trava o app. */
@@ -504,6 +504,8 @@ body.salro-valores-ocultos img:not(header img){filter:blur(12px)}
           <button id="driveKeyToggle" class="salro-eye-btn secret-eye" type="button" aria-controls="driveKey" aria-pressed="false" aria-label="Mostrar a chave secreta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg><span>Mostrar</span></button>
         </div>
         <p class="muted">A chave fica escondida com bolinhas. Toque em <strong>Mostrar</strong> só para conferir o que digitou; toque em <strong>Ocultar</strong> para esconder de novo.</p>
+        <button id="driveCopyAccess" class="big" type="button" aria-label="Copiar acesso do Vendas (inclui a chave secreta: cole só onde confiar)">Copiar acesso (inclui a chave)</button>
+        <p class="muted" id="driveCopyMsg" aria-live="polite"></p>
       </div>
       <button id="driveSave" class="big" type="button">Salvar link e chave</button>
       <button id="driveUp" class="primary big mt" type="button">⬆️ Enviar para a nuvem</button>
@@ -667,9 +669,9 @@ window.__salroOlhoValores={isHidden:function(){return hidden},setHidden:setHidde
 </script>
 <!-- salro-olho-valores:fim -->
 <script>
-/* Chave secreta da nuvem (v1.5.5): olho mostrar/ocultar.
-   Seguranca: este script NUNCA le, copia nem registra o valor da chave;
-   so alterna o type do campo entre password e text. */
+/* Chave secreta da nuvem (v1.5.5 olho; v1.5.7 copiar acesso).
+   Seguranca: o olho so alterna o type. Copiar acesso le link+chave
+   somente no toque, apos aviso/confirmacao, e nunca registra o valor. */
 (function(){
 'use strict';
 var input=document.getElementById('driveKey');
@@ -689,6 +691,20 @@ document.addEventListener('visibilitychange',function(){if(document.hidden)setSh
 var save=document.getElementById('driveSave');
 if(save)save.addEventListener('click',function(){setShown(false);});
 paint(false);
+var copyBtn=document.getElementById('driveCopyAccess');
+var copyMsg=document.getElementById('driveCopyMsg');
+if(copyBtn)copyBtn.addEventListener('click',function(){
+  var urlEl=document.getElementById('driveUrl');
+  var url=urlEl?String(urlEl.value||'').trim():'';
+  var key=String(input.value||'').trim();
+  if(!url||!key){if(copyMsg)copyMsg.textContent='Falta link ou chave neste aparelho. Salve os dois primeiro.';return;}
+  if(!window.confirm('Copiar acesso inclui a chave secreta. Cole só onde confiar, nunca em chat público. Continuar?'))return;
+  var texto=['Você agora está conectado ao meu app Salro Vendas (padrão Salro Link):','- Link da ponte: '+url,'- Chave: '+key,'','COMO LER: GET em "'+url+'?action=read&key='+key+'". Envelope {app, version, exportedAt, data}. Os dados têm vendas, despesas, saques, campanhas e resumo.','COMO ESCREVER: POST em "'+url+'?action=write&key='+key+'" com o envelope completo atualizado (content-type text/plain).','Regras: nunca sobrescrever com menos registros, nunca expor a chave, separar sempre ¥ e R$.'].join('\n');
+  function ok(){if(copyMsg)copyMsg.textContent='Acesso copiado. Cole só onde confiar.';}
+  function falhou(){if(copyMsg)copyMsg.textContent='Não consegui copiar neste aparelho. Toque em Mostrar e copie com cuidado.';}
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(texto).then(ok).catch(falhou);}
+  else falhou();
+});
 })();
 </script>
 </body>
