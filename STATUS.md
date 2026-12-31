@@ -1,7 +1,8 @@
 # STATUS — Salro Vendas (ler primeiro; evita reler tudo; nunca bloqueia publicar)
 
-Atualizado: 2026-12-31, v1.5.4 ícone escuro papel claro PUBLICADO
-(main + gh-pages, PR #8, issue #7).
+Atualizado: 2026-12-31, v1.5.4 ícone escuro papel claro: main
+PUBLICADA (merge PR #8 = 9f286bc); gh-pages PENDENTE (ver Falta) —
+o app ao vivo ainda é o shell v1.5.3 (gh-pages 0005075). Issue #7.
 
 ## Já lido
 - Shell F-001 da v1.5.3: `app.js` pago fora do repo, servido pelo Worker
@@ -34,9 +35,10 @@ Atualizado: 2026-12-31, v1.5.4 ícone escuro papel claro PUBLICADO
 - Testes antes de publicar: `node --test test/untangle-minimo.test.js`
   3/3, `node --check` sw/gate/loader ok, manifest JSON ok, SHELL do SW
   só com arquivos existentes (sem 404 no `cache.addAll`).
-- Publicação: merge do PR #8 na main e mesmo conteúdo na gh-pages via
-  PR da mesma branch (shell + PNGs num commit só, sem janela quebrada).
-  SHAs finais dos merges no relatório de publicação de 2026-12-31.
+- Publicação: merge do PR #8 na main = 9f286bc (2026-12-31). PR #9
+  (mesma branch → gh-pages) fechado sem merge: `dirty`, a gh-pages tem
+  histórico snapshot separado da main e conflita. Rota segura da
+  gh-pages em Falta.
 
 ## Rota sem browser avaliada (2026-12-31) — NÃO usar
 - Favicon/apple-touch/manifest apontando para `icon.svg` com PNG
@@ -52,6 +54,15 @@ Atualizado: 2026-12-31, v1.5.4 ícone escuro papel claro PUBLICADO
   dos dois sentidos.
 
 ## Falta
+- gh-pages (nesta ordem, sem inverter): 1) subir os 4 PNGs pelo site
+  do GitHub direto na gh-pages (raiz; arquivos parados não quebram
+  nada) e conferir blob SHA/tamanho contra os hashes acima;
+  2) empurrar o shell texto v1.5.4 pelo conector (index.html,
+  manifest.webmanifest, sw.js, icon.svg, manual-vendas-v1.5.4.md,
+  STATUS.md — mesmos blobs da main); 3) conferir ao vivo
+  (cache salro-vendas-v1-5-4, manifest/theme #090E1C, ícones novos,
+  sem app.js) e fechar a issue #7. NUNCA empurrar o shell antes dos
+  PNGs: o `cache.addAll` do SW falharia e quebraria o offline.
 - Reges confere o ícone no iPhone (apagar e readicionar o atalho se o
   ícone antigo persistir; dados intactos — conferir as vendas ao abrir).
 - Ícones antigos IMG_6786/87/88.png ficam no repo até limpeza aprovada.
