@@ -1,6 +1,6 @@
 # STATUS — Salro Vendas (ler primeiro; evita reler tudo; nunca bloqueia publicar)
 
-Atualizado: 2026-12-31, v1.5.9 quadradinhos copiar/colar por campo
+Atualizado: 2026-12-31, v1.5.10 papel quase branco quente #FFFCF5 (sem bege/creme); anterior v1.5.9 quadradinhos
 (shell, issue #17, autorizado pelo Reges): head reconfirmado antes —
 OJO v1.5.8 (issue #16) já publicado (main 956de4f, gh-pages bfd29db,
 blobs locais conferidos iguais nas duas branches, sem app.js), então
@@ -246,3 +246,6 @@ Histórico v1.5.4 abaixo (ícone escuro, issue #7 fechada).
 - Rollback v1.5.9: voltar main 956de4f / gh-pages bfd29db (shell
   v1.5.8 OJO, cache salro-vendas-v1-5-8); dados locais e chave salva
   no aparelho não são tocados.
+
+## v1.5.10 (2026-12-31)
+- Papel #FFFCF5 no shell/styles, bege/creme removidos, sem grade. Só cor/versão; dado/login/chave e código atrás do Worker intactos. Publicar main + gh-pages.

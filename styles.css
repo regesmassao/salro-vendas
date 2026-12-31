@@ -1,5 +1,5 @@
 /* Salro Vendas — padrão OJO v1.5.8 (2026-12-31, Salário V6.7.12):
-   hero benefício gigante, papel #FFF8EC, fonte/toque maiores,
+   hero benefício gigante, papel #FFFCF5, fonte/toque maiores,
    Início curto (atalhos + dobras toque-abre), cartões sem sombra.
    Cara de comércio (redistribuição 2026-12-20) +
    tokens com nome de função (estudo 9 sites, 2026-12-20, ideia 4):
@@ -13,20 +13,20 @@
    dinheiro positivo de total/saldo é verde, negativo é vermelho. */
 :root {
   /* Superfícies */
-  --papel-fundo: #FFF8EC;
-  --papel-cartao: #FFFDF8;
-  --papel-suave: #FFF3DC;
+  --papel-fundo: #FFFCF5;
+  --papel-cartao: #FFFFFF;
+  --papel-suave: #EDF0F6;
   --papel-trilha: rgba(9, 24, 53, 0.10);
-  --campo-fundo: #FFFDF8;
+  --campo-fundo: #FFFFFF;
   --superficie-marinho: #091835;
   /* Texto e linhas */
   --texto-principal: #091835;
   --texto-secundario: rgba(9, 24, 53, 0.64);
-  --texto-sobre-marinho: #FBE5BF;
-  --texto-sobre-marinho-suave: rgba(251, 229, 191, 0.85);
-  --texto-sobre-marinho-apagado: rgba(251, 229, 191, 0.62);
+  --texto-sobre-marinho: #FFFCF5;
+  --texto-sobre-marinho-suave: rgba(255, 252, 245, 0.85);
+  --texto-sobre-marinho-apagado: rgba(255, 252, 245, 0.62);
   --linha-divisoria: rgba(9, 24, 53, 0.14);
-  --linha-sobre-marinho: rgba(251, 229, 191, 0.42);
+  --linha-sobre-marinho: rgba(255, 252, 245, 0.42);
   /* Acento do app (Laranja Comércio) — detalhe e ação, nunca valor */
   --acento-do-app: #D6540A;
   --acento-do-app-sobre-marinho: #F08A4B;
@@ -36,7 +36,7 @@
   --seg-taxas: #33415C;
   --seg-reserva: #CD9264;
   --acao-principal: var(--acento-do-app);
-  --acao-principal-texto: #FFF8EC;
+  --acao-principal-texto: #FFFCF5;
   --dourado-detalhe: #CD9264;
   /* Dinheiro (reservado: acento nunca entra aqui). Tons escuros
      sobre papel claro p/ leitura do leigo; claros sobre marinho. */
@@ -333,7 +333,7 @@ button:active, .widget:active { transform: scale(0.98); opacity: 0.85; }
   box-shadow: none;
 }
 .hero-question { font-size: 15px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: var(--texto-sobre-marinho); }
-.hero-result { font-size: clamp(44px, 13vw, 56px); font-weight: 850; line-height: 1.08; margin: 8px 0; color: #FFF8EC; overflow-wrap: anywhere; }
+.hero-result { font-size: clamp(44px, 13vw, 56px); font-weight: 850; line-height: 1.08; margin: 8px 0; color: #FFFCF5; overflow-wrap: anywhere; }
 .hero-result.mpos { color: var(--saldo-positivo-sobre-marinho); }
 .hero-result.mneg { color: var(--valor-negativo-sobre-marinho); }
 .hero-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -465,3 +465,6 @@ button:active, .widget:active { transform: scale(0.98); opacity: 0.85; }
 @media (prefers-reduced-motion: reduce) {
   .decisao, .decisao-feita { animation: none; }
 }
+
+/* v1.5.10 papel quase branco quente #FFFCF5 (Reges 2026-12-31): nao bege, cartao branco, marinho, laranja detalhe, pouco dourado, sem grade. */
+body{background:#FFFCF5;background-image:none}
