@@ -3,7 +3,7 @@
    Worker (/codigo/vendas) e fica só no cache local do loader. Este SW
    NUNCA cacheia resposta de /codigo/ nem qualquer cross-origin: só GET
    same-origin entra no cache. */
-const CACHE = 'salro-vendas-v1-5-4'; /* icone escuro papel claro (aprovado 2026-12-31) */
+const CACHE = 'salro-vendas-v1-5-5'; /* chave secreta mascarada com olho (2026-12-31) */
 const SHELL = [
   './',
   './index.html',
