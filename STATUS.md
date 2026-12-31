@@ -181,3 +181,22 @@ Histórico v1.5.4 abaixo (ícone escuro, issue #7 fechada).
 - Rollback v1.5.7: voltar main 577086a / gh-pages ae7cc57 (shell
   v1.5.6, cache salro-vendas-v1-5-6); dados locais e chave salva no
   aparelho não são tocados.
+
+## Publicado v1.5.8 (2026-12-31)
+- main merge d12ecae (PR #18, issue #16 fechada), gh-pages c604bfd
+  (mesmos 10 arquivos). Testes sandbox isolado 21/21 (ojo-v158 6,
+  chave-secreta 4, copiar-acesso 5, login-persistente 3, untangle 3),
+  node --check sw/gate/loader, manifest JSON ok; hubs 0/4 pré-existente
+  desde a v1.5.7 (espera app.js público do pré-F-001).
+- Ao vivo 2026-12-31 (com ?v=1.5.8 p/ furar cache do crawler): sw.js
+  cache salro-vendas-v1-5-8, styles.css OJO (papel #FFF8EC, hero
+  clamp 44–56px, abas 68px), manifest absoluto /salro-vendas/
+  ?v=1.5.8. F-001 intacto: sem app.js na gh-pages, código pago segue
+  no Worker; dados/sync/login/chave salva intactos.
+- Falta Reges conferir no iPhone: fechar e reabrir o app — lucro do
+  dia gigante no cartão marinho, atalhos grandes, abas maiores;
+  conferir Ajustes -> Nuvem (chave com bolinhas + copiar acesso) e
+  que abre direto sem pedir login.
+- Rollback v1.5.8: voltar main d0c5bc8 / gh-pages cc656c7 (shell
+  v1.5.7, cache salro-vendas-v1-5-7); dados locais e chave salva no
+  aparelho não são tocados.
