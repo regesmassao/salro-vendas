@@ -1,6 +1,21 @@
 # STATUS — Salro Vendas (ler primeiro; evita reler tudo; nunca bloqueia publicar)
 
-Atualizado: 2026-12-31, v1.5.6 login só na primeira vez (shell, issue #10):
+Atualizado: 2026-12-31, v1.5.7 copiar acesso da nuvem (shell, issue #12):
+Ajustes → Nuvem ganha "📋 Copiar acesso (link + chave)" + "Copiar só o
+link" / "Copiar só a chave" (campos separados da Central), com aviso
+claro de que inclui a chave secreta (tratar como senha, colar só na
+Central dele ou guardar no Senhas). Chave segue type=password + olho
+Mostrar/Ocultar; valor só é lido no toque de copiar, vai direto pra
+área de transferência (clipboard API + fallback), nunca mostrado nem
+registrado (sem console), copiar re-mascara, sem link/chave avisa e
+não copia nada. Cache salro-vendas-v1-5-7, manifest absoluto
+/salro-vendas/ ?v=1.5.7, manual-vendas-v1.5.7.md, teste
+test/copiar-acesso.test.js (+ chave-secreta/login-persistente na
+versão nova). F-001 intacto (sem app.js público, código pago no
+Worker), dados/sync/login intactos; rodapé segue a versão do Worker.
+Publicação main+gh-pages e rollback: ver seção v1.5.7 no fim.
+Histórico v1.5.6 abaixo.
+Atualizado antes: 2026-12-31, v1.5.6 login só na primeira vez (shell, issue #10):
 sessão em localStorage (`sm-conta`, token revogável, nunca senha) com
 `liberados` lembrados; falha de rede/5xx honra sessão já validada
 (servidor reconfere online), 401 limpa só o token e mantém e-mail
