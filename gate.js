@@ -68,8 +68,27 @@
     } catch (e) {/* armazenamento do aparelho indisponível: segue sem travar a tela */}
     return false;
   }
+  /* Login só na primeira vez (2026-12-31): sessão neste aparelho
+     (localStorage, token revogável no servidor — nunca a senha) e
+     produtos já liberados lembrados para abrir sem internet/erro
+     transitório. 401 apaga só o token; e-mail e liberados ficam. */
+  function pedirPersistencia() {
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* opcional */ }
+  }
   function salvarConta(email, token) {
-    try { localStorage.setItem('sm-conta', JSON.stringify({ email: email, token: token })); } catch (e) {/* armazenamento do aparelho indisponível: segue sem travar a tela */}
+    var atual = tokenSalvo();
+    var liberados = (atual && atual.email === email && atual.liberados) ? atual.liberados : [];
+    try { localStorage.setItem('sm-conta', JSON.stringify({ email: email, token: token, liberados: liberados })); } catch (e) {/* armazenamento do aparelho indisponível: segue sem travar a tela */}
+    pedirPersistencia();
+  }
+  function limparToken() {
+    var atual = tokenSalvo();
+    if (!atual) return;
+    try { localStorage.setItem('sm-conta', JSON.stringify({ email: atual.email, liberados: atual.liberados || [] })); } catch (e) { /* segue */ }
+  }
+  function sessaoValidada() {
+    var c = tokenSalvo();
+    return !!(c && c.liberados && c.liberados.indexOf(PRODUTO) >= 0);
   }
   function liberar() {
     document.documentElement.classList.remove('salro-travado');
@@ -128,23 +147,27 @@
   document.documentElement.classList.add('salro-travado');
   confirmar(conta.token).then(function (r) {
     if (r.ok) { liberar(); return; }
+    /* Sessão já validada antes: sem internet/erro transitório não pede
+       login de novo; o servidor reconfere na próxima abertura online. */
+    if (r.tipo === 'rede' && sessaoValidada()) { liberar(); return; }
+    if (r.tipo === 'sessao') limparToken();
     if (existente) { liberar(); quandoPronto(avisoExistente); return; }
     quandoPronto(function () { mostrarTrava(r.motivo || 'Entre na conta Salro para usar o ' + NOME + '.'); });
-  }).catch(function () {
-    if (existente) { liberar(); return; }
-    quandoPronto(function () { mostrarTrava('Sem internet para conferir sua conta. Conecte e tente de novo.'); });
   });
 
   function confirmar(token) {
     return fetch(API + '/conta/eu', { headers: { Authorization: 'Bearer ' + token } })
-      .then(function (r) { return r.json().then(function (d) { return { status: r.status, d: d }; }); })
+      .then(function (r) { return r.json().then(function (d) { return { status: r.status, d: d }; }, function () { return { status: r.status, d: {} }; }); })
       .then(function (x) {
-        if (x.status === 401) return { ok: false, motivo: 'Sua sessão venceu. Entre de novo.' };
-        if (x.status !== 200) return { ok: false, motivo: 'Não deu para conferir agora. Tente de novo.' };
-        if (x.d.tokenNovo) salvarConta(x.d.email, x.d.tokenNovo);
-        if ((x.d.liberados || []).indexOf(PRODUTO) >= 0) return { ok: true, email: x.d.email };
-        return { ok: false, motivo: 'Esta conta ainda não tem o ' + NOME + ' liberado. Compre com o mesmo e-mail da conta, ou entre com o e-mail da compra.' };
-      });
+        if (x.status === 401) return { ok: false, tipo: 'sessao', motivo: 'Sua sessão venceu. Entre de novo.' };
+        if (x.status !== 200) return { ok: false, tipo: 'rede', motivo: 'Não deu para conferir agora. Tente de novo.' };
+        var liberados = x.d.liberados || [];
+        try { localStorage.setItem('sm-conta', JSON.stringify({ email: x.d.email, token: x.d.tokenNovo || token, liberados: liberados })); } catch (e) { /* segue */ }
+        pedirPersistencia();
+        if (liberados.indexOf(PRODUTO) >= 0) return { ok: true, tipo: 'ok', email: x.d.email };
+        return { ok: false, tipo: 'sem-acesso', motivo: 'Esta conta ainda não tem o ' + NOME + ' liberado. Compre com o mesmo e-mail da conta, ou entre com o e-mail da compra.' };
+      })
+      .catch(function () { return { ok: false, tipo: 'rede', motivo: 'Sem internet para conferir sua conta.' }; });
   }
   function post(rota, b) {
     return fetch(API + rota, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) })
@@ -199,6 +222,10 @@
       '</div>';
     document.body.appendChild(t);
     var $ = function (id) { return document.getElementById(id); };
+    try {
+      var lembrada = JSON.parse(localStorage.getItem('sm-conta') || 'null');
+      if (lembrada && lembrada.email) { $('salroEmailLink').value = lembrada.email; $('salroEmail').value = lembrada.email; }
+    } catch (e) { /* sem e-mail lembrado: campos vazios */ }
     function msg(m2) { $('salroMsg').textContent = m2; }
     function corpo(extra) {
       var b = { email: $('salroEmail').value.trim().toLowerCase(), senha: $('salroSenha').value,

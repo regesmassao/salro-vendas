@@ -1,6 +1,19 @@
 # STATUS — Salro Vendas (ler primeiro; evita reler tudo; nunca bloqueia publicar)
 
-Atualizado: 2026-12-31, v1.5.5 chave secreta mascarada (shell):
+Atualizado: 2026-12-31, v1.5.6 login só na primeira vez (shell, issue #10):
+sessão em localStorage (`sm-conta`, token revogável, nunca senha) com
+`liberados` lembrados; falha de rede/5xx honra sessão já validada
+(servidor reconfere online), 401 limpa só o token e mantém e-mail
+preenchido; `storage.persist()` best-effort. Manifest/index/SW
+absolutos `/salro-vendas/` (id/start_url/scope/ícones `?v=1.5.6`,
+apple-touch/title) e o shell passa a registrar o SW (cache
+salro-vendas-v1-5-6). Chave secreta mascarada+olho reconfirmada
+(v1.5.5). Manual manual-vendas-v1.5.6.md, teste
+test/login-persistente.test.js. F-001 intacto (sem app.js público,
+código pago no Worker), dados/sync intactos; rodapé segue a versão do
+Worker. Publicação main+gh-pages e rollback: ver seção v1.5.6 no fim.
+Histórico v1.5.5 abaixo.
+Atualizado antes: 2026-12-31, v1.5.5 chave secreta mascarada (shell):
 campo driveKey em Ajustes → Nuvem era type=text (chave visível na
 tela); agora type=password + autocomplete=off + olho Mostrar/Ocultar
 rotulado e acessível (aria-label/aria-pressed/aria-controls), re-
@@ -93,3 +106,9 @@ Histórico v1.5.4 abaixo (ícone escuro, issue #7 fechada).
 - Rollback v1.5.5: voltar main/gh-pages aos commits pré-v1.5.5 (main
   6aea373, gh-pages c6958ec — shell v1.5.4, cache salro-vendas-v1-5-4);
   dados locais e chave salva no aparelho não são tocados.
+
+## Publicado v1.5.6 (2026-12-31)
+- (preencher na publicação: commits main/gh-pages, conferência ao vivo)
+- Rollback v1.5.6: voltar main 7ed4ad7 / gh-pages 6e0b05f (pré-v1.5.6, shell
+  v1.5.5, cache salro-vendas-v1-5-5); dados locais e chave salva no
+  aparelho não são tocados.
