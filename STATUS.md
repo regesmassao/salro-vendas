@@ -108,7 +108,13 @@ Histórico v1.5.4 abaixo (ícone escuro, issue #7 fechada).
   dados locais e chave salva no aparelho não são tocados.
 
 ## Publicado v1.5.6 (2026-12-31)
-- (preencher na publicação: commits main/gh-pages, conferência ao vivo)
+- main merge 0ba9672 (PR #11), gh-pages aa70f2e (mesmos 8 arquivos).
+  Ao vivo 2026-12-31: manifest absoluto /salro-vendas/ ?v=1.5.6,
+  sw.js cache salro-vendas-v1-5-6 com SHELL absoluto, gate.js novo
+  (liberados/rede/401), ícone 512 ?v=1.5.6 responde 200. F-001 intacto.
+  Falta Reges conferir no iPhone: abrir pelo atalho, entrar uma vez,
+  fechar e reabrir — deve abrir direto (atalho antigo: apagar só o
+  atalho e readicionar, dados intactos).
 - Rollback v1.5.6: voltar main 7ed4ad7 / gh-pages 6e0b05f (pré-v1.5.6, shell
   v1.5.5, cache salro-vendas-v1-5-5); dados locais e chave salva no
   aparelho não são tocados.
