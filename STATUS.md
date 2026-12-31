@@ -78,7 +78,18 @@ Histórico v1.5.4 abaixo (ícone escuro, issue #7 fechada).
 - gh-pages PNGs 730045f, shell 6d84f65; ao vivo cache salro-vendas-v1-5-4, manifest/theme #090E1C, apple-touch icon-180, SHA-256 PNGs conferidos, F-001 intacto (sem app.js público). Issue #7 fechada. Falta Reges conferir ícone no iPhone (remover só atalho e readicionar se persistir; dados intactos).
 
 ## Publicado v1.5.5 (2026-12-31)
-- PENDENTE DE PREENCHIMENTO NA PUBLICAÇÃO (main/gh-pages SHAs + conferência ao vivo).
+- main 4b7a918, gh-pages b11b7ff (index.html, sw.js, STATUS.md,
+  manual-vendas-v1.5.5.md, test/chave-secreta.test.js; blobs iguais
+  nas duas branches e ao local). Testes: chave-secreta 4/4, DOM real
+  (jsdom) mascara/olho/aria/re-mascara/sem-log ok, node --check sw e
+  scripts inline ok, sem console.log no shell.
+- Ao vivo (regesmassao.github.io/salro-vendas): index novo com o texto
+  da chave escondida conferido 2026-12-31; sw.js da gh-pages com
+  cache salro-vendas-v1-5-5 conferido por blob (a cópia em cache do
+  crawler ainda mostrava v1-5-4). F-001 intacto: sem app.js público,
+  código pago segue no Worker; dados/sync/chave salva intactos.
+- Falta Reges conferir no iPhone: fechar e reabrir o app, Ajustes ->
+  Nuvem, chave com bolinhas e botão Mostrar/Ocultar.
 - Rollback v1.5.5: voltar main/gh-pages aos commits pré-v1.5.5 (main
   6aea373, gh-pages c6958ec — shell v1.5.4, cache salro-vendas-v1-5-4);
   dados locais e chave salva no aparelho não são tocados.
