@@ -1,8 +1,15 @@
 # STATUS — Salro Vendas (ler primeiro; evita reler tudo; nunca bloqueia publicar)
 
-Atualizado: 2026-12-31, v1.5.4 ícone escuro papel claro: main
-PUBLICADA (merge PR #8 = 9f286bc); gh-pages PENDENTE (ver Falta) —
-o app ao vivo ainda é o shell v1.5.3 (gh-pages 0005075). Issue #7.
+Atualizado: 2026-12-31, v1.5.5 chave secreta mascarada (shell):
+campo driveKey em Ajustes → Nuvem era type=text (chave visível na
+tela); agora type=password + autocomplete=off + olho Mostrar/Ocultar
+rotulado e acessível (aria-label/aria-pressed/aria-controls), re-
+mascara ao sair do app e ao salvar, script nunca lê nem registra o
+valor. Cache salro-vendas-v1-5-5, manual-vendas-v1.5.5.md,
+test/chave-secreta.test.js. Sem tocar no código pago do Worker
+(F-001), sem mudança de dados/sync; rodapé segue a versão do Worker.
+Publicação main+gh-pages e SHAs finais: ver seção v1.5.5 no fim.
+Histórico v1.5.4 abaixo (ícone escuro, issue #7 fechada).
 
 ## Já lido
 - Shell F-001 da v1.5.3: `app.js` pago fora do repo, servido pelo Worker
@@ -69,3 +76,9 @@ o app ao vivo ainda é o shell v1.5.3 (gh-pages 0005075). Issue #7.
 
 ## Publicado v1.5.4 (2026-12-31)
 - gh-pages PNGs 730045f, shell 6d84f65; ao vivo cache salro-vendas-v1-5-4, manifest/theme #090E1C, apple-touch icon-180, SHA-256 PNGs conferidos, F-001 intacto (sem app.js público). Issue #7 fechada. Falta Reges conferir ícone no iPhone (remover só atalho e readicionar se persistir; dados intactos).
+
+## Publicado v1.5.5 (2026-12-31)
+- PENDENTE DE PREENCHIMENTO NA PUBLICAÇÃO (main/gh-pages SHAs + conferência ao vivo).
+- Rollback v1.5.5: voltar main/gh-pages aos commits pré-v1.5.5 (main
+  6aea373, gh-pages c6958ec — shell v1.5.4, cache salro-vendas-v1-5-4);
+  dados locais e chave salva no aparelho não são tocados.
