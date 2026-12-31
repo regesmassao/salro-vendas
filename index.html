@@ -9,11 +9,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Salro Vendas">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="manifest" href="/salro-vendas/manifest.webmanifest?v=1.5.10">
-<link rel="icon" href="/salro-vendas/icon.svg?v=1.5.10" type="image/svg+xml">
-<link rel="icon" href="/salro-vendas/icon-192.png?v=1.5.10" type="image/png" sizes="192x192">
-<link rel="apple-touch-icon" href="/salro-vendas/icon-180.png?v=1.5.10" sizes="180x180">
-<link rel="stylesheet" href="styles.css?v=1.5.10">
+<link rel="manifest" href="/salro-vendas/manifest.webmanifest?v=1.5.11">
+<link rel="icon" href="/salro-vendas/icon.svg?v=1.5.11" type="image/svg+xml">
+<link rel="icon" href="/salro-vendas/icon-192.png?v=1.5.11" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/salro-vendas/icon-180.png?v=1.5.11" sizes="180x180">
+<link rel="stylesheet" href="styles.css?v=1.5.11">
 <script src="gate.js"></script>
 <script>/* Tela de Inicio/offline (v1.5.10): o shell registra o SW no escopo absoluto; falha nunca trava o app. */
 if('serviceWorker' in navigator){var _prod=location.hostname==='regesmassao.github.io';navigator.serviceWorker.register(_prod?'/salro-vendas/sw.js':'sw.js',_prod?{scope:'/salro-vendas/'}:undefined).catch(function(){/* sem SW abre igual, so sem copia offline */});}</script>
@@ -178,7 +178,7 @@ body.salro-valores-ocultos img:not(header img){filter:blur(12px)}
       <div class="card"><div id="lastSales"></div></div>
     </div>
     <footer class="app-footer">
-      <div class="footer-spark" aria-hidden="true">✦</div>
+      <img class="footer-isotipo" src="icon-192.png" alt="" width="56" height="56" aria-hidden="true">
       <p class="footer-line">Valorizando cada momento.</p>
       <p class="footer-next">Próximo passo: confira a ficha de cada campanha — uma por vez, nunca somadas.</p>
       <div class="footer-links">
@@ -550,7 +550,7 @@ body.salro-valores-ocultos img:not(header img){filter:blur(12px)}
       </div>
     </div>
     <footer class="app-footer">
-      <div class="footer-spark" aria-hidden="true">✦</div>
+      <img class="footer-isotipo" src="icon-192.png" alt="" width="56" height="56" aria-hidden="true">
       <p class="footer-line">Valorizando cada momento.</p>
       <p class="footer-next">Próximo passo: confira a ficha de cada campanha — uma por vez, nunca somadas.</p>
       <div class="footer-links">
