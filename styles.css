@@ -454,14 +454,15 @@ button:active, .widget:active { transform: scale(0.98); opacity: 0.85; }
 .footer-line { font-size: 16px; font-weight: 800; margin: 8px 0 0; }
 .footer-next { font-size: 13px; line-height: 1.5; color: var(--texto-sobre-marinho-suave); margin: 8px 0 0; }
 .footer-links { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 14px; }
-.footer-links button {
+.footer-links button, .footer-links a {
   min-height: var(--toque-minimo); padding: 10px 14px; border-radius: 999px;
   background: transparent; color: var(--texto-sobre-marinho);
   border: 1px solid var(--linha-sobre-marinho);
   font-size: 13.5px; font-weight: 700;
 }
 .footer-trust { font-size: 12.5px; line-height: 1.5; color: var(--texto-sobre-marinho-apagado); margin: 14px 0 0; }
-.app-footer .app-version { color: var(--texto-sobre-marinho-apagado); padding: 10px 0 0; }
+.footer-links a { display: inline-flex; align-items: center; text-decoration: none; }
+.app-footer .app-version { color: var(--texto-sobre-marinho-suave); font-size: 13.5px; font-weight: 600; padding: 10px 0 0; }
 @media (prefers-reduced-motion: reduce) {
   .decisao, .decisao-feita { animation: none; }
 }

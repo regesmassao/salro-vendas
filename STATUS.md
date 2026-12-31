@@ -1,6 +1,6 @@
 # STATUS — Salro Vendas (ler primeiro; evita reler tudo; nunca bloqueia publicar)
 
-Atualizado: 2026-12-31, v1.5.11 isotipo oficial do rodapé; anterior v1.5.10 papel #FFFCF5; antes v1.5.9 quadradinhos
+Atualizado: 2026-12-31, v1.5.12 rodapé padronizado (suporte + versão legível, sobre a v1.5.11 isotipo oficial do rodapé, PR #23, main a786560, gh-pages 977c693); anterior v1.5.10 papel #FFFCF5; antes v1.5.9 quadradinhos
 (shell, issue #17, autorizado pelo Reges): head reconfirmado antes —
 OJO v1.5.8 (issue #16) já publicado (main 956de4f, gh-pages bfd29db,
 blobs locais conferidos iguais nas duas branches, sem app.js), então
@@ -262,3 +262,25 @@ Histórico v1.5.4 abaixo (ícone escuro, issue #7 fechada).
   intactos.
 - Rollback: reverter o merge da v1.5.11 na main e republicar o
   gh-pages anterior (v1.5.10); nenhum dado local é tocado.
+
+## v1.5.12 (2026-12-31) — rodapé padronizado: suporte + versão legível
+- Auditoria do rodapé: v1.5.11 já trocou o ✦ pelo isotipo oficial
+  sozinho (icon-192.png, faísca laranja #D6540A só detalhe) e a frase
+  "Valorizando cada momento." já era só dos dois rodapés (Início e
+  Ajustes). Faltava: suporte no shell e versão legível (a div
+  .app-version vinha vazia do shell e só o código do Worker preenchia
+  logado, em 12px apagado).
+- Correção shell: botão "💬 Suporte no Instagram @regesmassao" nos
+  dois rodapés (mesmo canal já publicado no site/termos da Salro,
+  nenhum contato novo; target _blank rel noopener), versão estática
+  legível "Vendas · versão 1.5.12" nos dois rodapés (13.5px/600,
+  cor suave sobre marinho; se o Worker reescrever a div logado, o
+  CSS legível vale igual). Cache salro-vendas-v1-5-12, manifest/
+  styles ?v=1.5.12, manual-vendas-v1.5.12.md, teste
+  test/rodape-suporte-versao.test.js + pins 1.5.12.
+- F-001 intacto: sem app.js público, código pago segue no Worker;
+  dados/login/chave/preço intactos (gate.js/loader.js intocados).
+  Foto antes/depois fictícia em
+  `vendas-rodape-antes-depois-2026-12-31/` (goal files).
+- Rollback v1.5.12: reverter o merge (volta v1.5.11, main a786560 /
+  gh-pages 977c693); dados locais e chave salva não são tocados.
