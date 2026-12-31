@@ -32,12 +32,12 @@ test('manifest absoluto: id/start_url/scope/icones em /salro-vendas/', () => {
   assert.match(html, /apple-mobile-web-app-title" content="Salro Vendas"/);
 });
 
-test('SW registrado pelo shell no escopo absoluto; cache v1-5-6; F-001', () => {
+test('SW registrado pelo shell no escopo absoluto; cache v1-5-7; F-001', () => {
   const html = ler('index.html');
   assert.match(html, /serviceWorker\.register\(_prod\?'\/salro-vendas\/sw\.js'/);
   assert.match(html, /scope:'\/salro-vendas\/'/);
   const sw = ler('sw.js');
-  assert.match(sw, /salro-vendas-v1-5-6/);
+  assert.match(sw, /salro-vendas-v1-5-7/);
   assert.match(sw, /'\/salro-vendas\/index\.html'/);
   assert.doesNotMatch(sw, /'\.\//);
   assert.equal(fs.existsSync(path.join(raiz, 'app.js')), false);

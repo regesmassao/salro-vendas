@@ -1,6 +1,15 @@
 # STATUS — Salro Vendas (ler primeiro; evita reler tudo; nunca bloqueia publicar)
 
-Atualizado: 2026-12-31, v1.5.6 login só na primeira vez (shell, issue #10):
+Atualizado: 2026-12-31, v1.5.7 copiar acesso (shell, issue #13):
+botão Copiar acesso em Ajustes → Nuvem copia link+chave (Salro Link)
+somente no toque e após aviso/confirmação de que inclui a chave;
+olho Mostrar/Ocultar mantido, chave mascarada, nunca logada/pedida
+no chat. Cache salro-vendas-v1-5-7, manual-vendas-v1.5.7.md,
+test/copiar-acesso.test.js. F-001 intacto, dados/sync intactos.
+Pendente nesta branch: teste executado + publicação main/gh-pages
+aguardando autorização explícita de processar/testar o código.
+Histórico v1.5.6 abaixo.
+Atualizado antes: 2026-12-31, v1.5.6 login só na primeira vez (shell, issue #10):
 sessão em localStorage (`sm-conta`, token revogável, nunca senha) com
 `liberados` lembrados; falha de rede/5xx honra sessão já validada
 (servidor reconfere online), 401 limpa só o token e mantém e-mail
