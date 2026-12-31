@@ -1,6 +1,37 @@
 # STATUS — Salro Vendas (ler primeiro; evita reler tudo; nunca bloqueia publicar)
 
-Atualizado: 2026-12-31, v1.5.7 copiar acesso da nuvem (shell, issue #12):
+Atualizado: 2026-12-31, v1.5.8 padrão OJO (shell, issue #16, autorizado
+pelo Reges): etapa 1 — STATUS/manual lidos via conector GitHub em pasta
+nova (`vendas-ojo-fresh-20261231`, main d0c5bc8 v1.5.7; cópia local
+antiga NÃO usada). Etapa 2 — OJO aplicado só no shell (styles/index/
+manifest/sw): hero benefício "O negócio se paga hoje? · lucro do dia"
+clamp 44–56px/850 (verde #4ADE80 só total positivo, vermelho #F87171
+negativo), faixa Laranja Comércio #D6540A 4px (nunca pinta valor),
+papel #FFF8EC/cartão #FFFDF8 sem sombra, fonte base 17px, botão grande
+58px, campo 52px/16px, olho 48px, abas 68px com indicador laranja,
+Início curto com 4 atalhos 104px (Campanhas/Produtos/Repasse/Últimas
+vendas) + painéis toque-abre (painel completo e os 4) preservados.
+Tokens CSS autorreferentes (var(--x) dentro de --x, inválidos) corrigidos
+para valores reais (papel-suave/campo/dinheiro/perigo/alerta) — sem isso
+verde/vermelho do hero não pintavam. Cache salro-vendas-v1-5-8, manifest
+absoluto /salro-vendas/ ?v=1.5.8, styles.css?v=1.5.8,
+manual-vendas-v1.5.8.md, teste test/ojo-v158.test.js (+ pins 1.5.8 em
+chave-secreta/copiar-acesso/login-persistente). Zero função removida:
+F-001 intacto (sem app.js público, código pago no Worker; gate.js e
+loader.js intocados), nuvem Drive link/chave mascarada+olho/copiar
+acesso, backup/sync, olho ocultar valores, login memorizado e manifest
+absoluto preservados; dados/sync/login intactos, rodapé segue a versão
+do Worker. Etapa 3 — testes em sandbox isolado sem rede: ojo-v158 (6) +
+chave-secreta (4) + copiar-acesso (5) + login-persistente (3) +
+untangle-minimo (3) = 21/21 verdes; node --check sw/gate/loader e
+manifest JSON ok. `test/hubs.test.js` segue vermelho pré-existente
+(0/4 já na v1.5.7: espera app.js público, removido no F-001, e
+caminhos absolutos) — entrega própria, não mexido aqui. Foto
+antes/depois fictícia + FIGMA-NOTA em
+`vendas-antes-depois-2026-12-31/` (goal files). Publicação/rollback:
+ver seção v1.5.8 no fim.
+Histórico v1.5.7 abaixo.
+Atualizado antes: 2026-12-31, v1.5.7 copiar acesso da nuvem (shell, issue #12):
 Ajustes → Nuvem ganha "📋 Copiar acesso (link + chave)" + "Copiar só o
 link" / "Copiar só a chave" (campos separados da Central), com aviso
 claro de que inclui a chave secreta (tratar como senha, colar só na

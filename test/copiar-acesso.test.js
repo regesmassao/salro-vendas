@@ -1,5 +1,5 @@
 'use strict';
-/* Guarda v1.5.7 (issue #12): botao Copiar acesso em Ajustes -> Nuvem.
+/* Guarda v1.5.8 (issue #12): botao Copiar acesso em Ajustes -> Nuvem.
    Copia link + chave (ou so um) sem mostrar a chave, sem console e com
    aviso de que inclui a chave secreta. Rodar:
    node --test test/copiar-acesso.test.js */
@@ -25,8 +25,8 @@ test('botoes copiar acesso/link/chave com aviso claro', () => {
 });
 
 test('cache/manifest na versao nova, absoluto, sem app.js (F-001)', () => {
-  assert.match(sw, /salro-vendas-v1-5-7/);
-  assert.match(manifest, /\/salro-vendas\/icon-192\.png\?v=1\.5\.7/);
+  assert.match(sw, /salro-vendas-v1-5-8/);
+  assert.match(manifest, /\/salro-vendas\/icon-192\.png\?v=1\.5\.8/);
   assert.match(manifest, /"start_url": "\/salro-vendas\/"/);
   assert.equal(fs.existsSync(path.join(raiz, 'app.js')), false);
   assert.doesNotMatch(index, /console\./);

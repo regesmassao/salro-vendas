@@ -1,4 +1,7 @@
-/* Salro Vendas — cara de comércio (redistribuição 2026-12-20) +
+/* Salro Vendas — padrão OJO v1.5.8 (2026-12-31, Salário V6.7.12):
+   hero benefício gigante, papel #FFF8EC, fonte/toque maiores,
+   Início curto (atalhos + dobras toque-abre), cartões sem sombra.
+   Cara de comércio (redistribuição 2026-12-20) +
    tokens com nome de função (estudo 9 sites, 2026-12-20, ideia 4):
    cada variável diz o TRABALHO dela ("saldo positivo", "ação
    principal", "acento do app"), nunca só a cor. Trocar o acento ou
@@ -10,18 +13,18 @@
    dinheiro positivo de total/saldo é verde, negativo é vermelho. */
 :root {
   /* Superfícies */
-  --papel-fundo: #F7F3EA;
+  --papel-fundo: #FFF8EC;
   --papel-cartao: #FFFDF8;
-  --papel-suave: var(--papel-suave);
-  --papel-trilha: var(--papel-trilha);
-  --campo-fundo: var(--campo-fundo);
+  --papel-suave: #FFF3DC;
+  --papel-trilha: rgba(9, 24, 53, 0.10);
+  --campo-fundo: #FFFDF8;
   --superficie-marinho: #091835;
   /* Texto e linhas */
   --texto-principal: #091835;
   --texto-secundario: rgba(9, 24, 53, 0.64);
   --texto-sobre-marinho: #FBE5BF;
   --texto-sobre-marinho-suave: rgba(251, 229, 191, 0.85);
-  --texto-sobre-marinho-apagado: var(--texto-sobre-marinho-apagado);
+  --texto-sobre-marinho-apagado: rgba(251, 229, 191, 0.62);
   --linha-divisoria: rgba(9, 24, 53, 0.14);
   --linha-sobre-marinho: rgba(251, 229, 191, 0.42);
   /* Acento do app (Laranja Comércio) — detalhe e ação, nunca valor */
@@ -30,26 +33,26 @@
   --acento-fundo-suave: rgba(214, 84, 10, 0.16);
   --acento-borda: rgba(214, 84, 10, 0.45);
   --acento-selecao: rgba(214, 84, 10, 0.35);
-  --seg-taxas: var(--seg-taxas);
-  --seg-reserva: var(--seg-reserva);
+  --seg-taxas: #33415C;
+  --seg-reserva: #CD9264;
   --acao-principal: var(--acento-do-app);
-  --acao-principal-texto: var(--acao-principal-texto);
+  --acao-principal-texto: #FFF8EC;
   --dourado-detalhe: #CD9264;
   /* Dinheiro (reservado: acento nunca entra aqui). Tons escuros
      sobre papel claro p/ leitura do leigo; claros sobre marinho. */
-  --saldo-positivo: var(--saldo-positivo);
-  --valor-negativo: var(--valor-negativo);
-  --saldo-positivo-sobre-marinho: var(--saldo-positivo-sobre-marinho);
-  --valor-negativo-sobre-marinho: var(--valor-negativo-sobre-marinho);
+  --saldo-positivo: #15803D;
+  --valor-negativo: #B91C1C;
+  --saldo-positivo-sobre-marinho: #4ADE80;
+  --valor-negativo-sobre-marinho: #F87171;
   /* Perigo/alerta (texto e caixa, não valor) */
-  --perigo-texto: var(--perigo-texto);
-  --perigo-fundo: var(--perigo-fundo);
-  --perigo-borda: var(--perigo-borda);
-  --alerta-sobre-marinho: var(--alerta-sobre-marinho);
+  --perigo-texto: #B91C1C;
+  --perigo-fundo: #FFF1E6;
+  --perigo-borda: rgba(185, 28, 28, 0.35);
+  --alerta-sobre-marinho: #FBBF24;
   --alerta-fundo-sobre-marinho: rgba(251, 191, 36, 0.12);
   --alerta-borda-sobre-marinho: rgba(251, 191, 36, 0.55);
   /* Sombra em marinho, nunca preto; card sólido, sem vidro */
-  --sombra-cartao: 0 4px 14px rgba(9, 24, 53, 0.10);
+  --sombra-cartao: none; /* OJO: cartão sólido sem sombra */
   --sombra-acao: 0 6px 18px rgba(214, 84, 10, 0.45);
   /* Movimento da casa: 100–350ms, curva suave sem bounce,
      transform/opacity (barra: largura/altura, como já era) */
@@ -58,12 +61,13 @@
   --movimento-barra: 300ms;
   --curva-movimento: ease;
   /* Polegar: alvo mínimo de toque das ações principais */
-  --toque-minimo: 48px;
+  --toque-minimo: 52px;
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
+  font-size: 17px; line-height: 1.45;
   font-variant-numeric: tabular-nums;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   background: var(--papel-fundo);
@@ -76,7 +80,7 @@ body {
   background: var(--superficie-marinho);
   border-bottom: 1px solid var(--linha-divisoria);
 }
-.brand { font-size: 20px; font-weight: 800; color: var(--texto-sobre-marinho); letter-spacing: 0.2px; }
+.brand { font-size: 22px; font-weight: 800; color: var(--texto-sobre-marinho); letter-spacing: 0.2px; }
 .brand .brand-salro { font-size: 13px; font-weight: 600; color: var(--texto-sobre-marinho-apagado); }
 .brand .brand-spark { color: var(--acento-do-app-sobre-marinho); }
 .topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -85,22 +89,22 @@ body {
   padding: 4px 11px; border-radius: 999px; white-space: nowrap; }
 .sync-pill.warn { color: var(--alerta-sobre-marinho); border-color: var(--alerta-borda-sobre-marinho); background: var(--alerta-fundo-sobre-marinho); }
 .sync-pill.off { color: var(--texto-sobre-marinho-apagado); border-color: var(--linha-sobre-marinho); background: transparent; }
-main { padding: 14px 14px 150px; max-width: 640px; margin: 0 auto; }
+main { padding: 16px 14px 170px; max-width: 640px; margin: 0 auto; }
 .hidden { display: none !important; }
 
 .card {
   background: var(--papel-cartao);
   border: 1px solid var(--linha-divisoria);
-  border-radius: 16px;
-  padding: 16px;
+  border-radius: 18px;
+  padding: 18px;
   margin-bottom: 14px;
   box-shadow: var(--sombra-cartao);
 }
 .card.subcard { margin: 10px 0; }
-.card h2 { margin: 0 0 12px; font-size: 16px; color: var(--texto-principal); }
+.card h2 { margin: 0 0 12px; font-size: 18px; color: var(--texto-principal); }
 .cardtitle { font-size: 15px; font-weight: 700; color: var(--texto-principal); margin-bottom: 4px; }
-.sectitle { font-size: 16px; color: var(--texto-principal); margin: 18px 2px 4px; }
-.muted { color: var(--texto-secundario); font-size: 13px; line-height: 1.45; }
+.sectitle { font-size: 18px; color: var(--texto-principal); margin: 18px 2px 4px; }
+.muted { color: var(--texto-secundario); font-size: 14.5px; line-height: 1.5; }
 .mt { margin-top: 12px; }
 .highlight { margin-top: 10px; font-size: 14px; color: var(--texto-principal); }
 .highlight strong { color: var(--texto-principal); }
@@ -111,15 +115,15 @@ main { padding: 14px 14px 150px; max-width: 640px; margin: 0 auto; }
   border: 1px solid var(--linha-divisoria);
   border-radius: 12px; padding: 10px 12px;
 }
-.kpi-value { font-size: 19px; font-weight: 700; color: var(--texto-principal); }
+.kpi-value { font-size: 21px; font-weight: 700; color: var(--texto-principal); }
 /* Número que decide (lucro após anúncios): maior que os demais —
    hierarquia de dashboard (auditoria UX V4). */
-.kpi-value.hero { font-size: 25px; }
+.kpi-value.hero { font-size: clamp(30px, 8vw, 36px); font-weight: 850; }
 /* Cor do dinheiro em total/saldo (padrão da Central): negativo
    vermelho, positivo verde — auditoria UX V2. */
 .kpi-value.mneg, .wvalue.mneg { color: var(--valor-negativo); }
 .kpi-value.mpos, .wvalue.mpos { color: var(--saldo-positivo); }
-.kpi-label { font-size: 11.5px; color: var(--texto-secundario); margin-top: 2px; }
+.kpi-label { font-size: 13px; color: var(--texto-secundario); margin-top: 2px; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 10px; }
 .minikpi {
@@ -153,9 +157,9 @@ main { padding: 14px 14px 150px; max-width: 640px; margin: 0 auto; }
 .barlabel { font-size: 11px; color: var(--texto-secundario); margin-top: 6px; }
 
 .field { margin-bottom: 12px; }
-.field label { display: block; font-size: 13px; color: var(--texto-secundario); margin-bottom: 5px; }
+.field label { display: block; font-size: 14.5px; font-weight: 600; color: var(--texto-secundario); margin-bottom: 5px; }
 input, select, textarea {
-  width: 100%; padding: 11px 12px; font-size: 16px;
+  width: 100%; min-height: 52px; padding: 12px 14px; font-size: 16px;
   color: var(--texto-principal); background: var(--campo-fundo);
   border: 1px solid var(--linha-divisoria); border-radius: 10px;
   font-family: inherit;
@@ -166,13 +170,13 @@ button {
   font-family: inherit; cursor: pointer;
   border: 1px solid var(--linha-divisoria); border-radius: 10px;
   background: var(--campo-fundo); color: var(--texto-principal);
-  padding: 10px 14px; font-size: 15px;
+  padding: 12px 16px; font-size: 16px; min-height: 52px;
 }
 button.primary {
   background: var(--acao-principal); border-color: var(--acao-principal);
   color: var(--acao-principal-texto); font-weight: 700;
 }
-button.big { width: 100%; padding: 13px; }
+button.big { width: 100%; min-height: 58px; padding: 14px; font-size: 17px; font-weight: 700; }
 button.grow { flex: 1; }
 .row { display: flex; }
 .row.gap { gap: 10px; }
@@ -186,17 +190,17 @@ button.grow { flex: 1; }
   padding: 11px 2px; border-bottom: 1px solid var(--linha-divisoria);
 }
 .rowitem:last-child { border-bottom: none; }
-.rowtitle { font-weight: 600; font-size: 14.5px; }
-.rowsub { font-size: 12.5px; color: var(--texto-secundario); margin-top: 1px; }
+.rowtitle { font-weight: 600; font-size: 16px; }
+.rowsub { font-size: 13.5px; color: var(--texto-secundario); margin-top: 1px; }
 .rowmath { font-size: 12.5px; color: var(--texto-principal); margin-top: 3px; }
 .rowside { text-align: right; flex-shrink: 0; }
 /* Valores de linha na cor padrão: o cobre é só da decisão (botão
    principal e destaque único por tela) — auditoria UX V3. */
-.rowvalue { font-weight: 700; font-size: 15px; color: var(--texto-principal); }
+.rowvalue { font-weight: 700; font-size: 17px; color: var(--texto-principal); }
 .rowactions { text-align: right; margin: -4px 0 8px; }
 button.del {
   border: none; background: none; color: var(--texto-secundario);
-  font-size: 12px; padding: 4px 2px; text-decoration: underline;
+  font-size: 13.5px; min-height: 44px; padding: 8px 4px; text-decoration: underline;
 }
 
 .app-version {
@@ -213,11 +217,16 @@ button.del {
 }
 .tabbar button {
   flex: 1; border: none; background: none; border-radius: 0;
-  color: var(--texto-sobre-marinho-apagado); font-size: 17px; padding: 8px 0 6px;
-  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  color: var(--texto-sobre-marinho-apagado); font-size: 20px;
+  min-height: 68px; padding: 10px 0 8px; position: relative;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
 }
-.tabbar button span { font-size: 10.5px; }
-.tabbar button.on { color: var(--acento-do-app-sobre-marinho); }
+.tabbar button span { font-size: 12px; font-weight: 600; }
+.tabbar button.on { color: var(--texto-sobre-marinho); background: rgba(214, 84, 10, 0.18); }
+.tabbar button.on::before {
+  content: ""; position: absolute; top: 0; left: 22%; right: 22%; height: 4px;
+  border-radius: 0 0 4px 4px; background: var(--acento-do-app);
+}
 
 /* ===== v1.3: refine Apple + widgets ===== */
 /* Resposta ao toque (auditoria Apple V1): todo tocável reage. */
@@ -250,7 +259,7 @@ button:active, .widget:active { transform: scale(0.98); opacity: 0.85; }
   cursor: pointer;
 }
 .widget .wlabel { font-size: 12.5px; color: var(--texto-secundario); }
-.widget .wvalue { font-size: 28px; font-weight: 800; color: var(--texto-principal); margin: 2px 0; }
+.widget .wvalue { font-size: 32px; font-weight: 800; color: var(--texto-principal); margin: 2px 0; }
 
 .widget .wsub { font-size: 13px; color: var(--texto-secundario); line-height: 1.45; }
 .widget .whint { font-size: 11.5px; color: var(--acento-do-app); margin-top: 6px; }
@@ -258,11 +267,11 @@ button:active, .widget:active { transform: scale(0.98); opacity: 0.85; }
 /* Checkbox à esquerda do texto, texto tocável (regra da casa). */
 .checkfield { display: flex; align-items: flex-start; }
 .checklabel {
-  display: flex; align-items: flex-start; gap: 9px;
-  font-size: 14px; color: var(--texto-principal); cursor: pointer; line-height: 1.35;
+  display: flex; align-items: flex-start; gap: 10px; min-height: 52px;
+  font-size: 15.5px; color: var(--texto-principal); cursor: pointer; line-height: 1.35;
 }
 .checklabel input[type="checkbox"] {
-  width: 20px; height: 20px; flex-shrink: 0; margin-top: 1px;
+  width: 24px; height: 24px; flex-shrink: 0; margin-top: 1px;
   accent-color: var(--acento-do-app);
 }
 /* Setas de tendência (o alerta de CPA virou caixa de decisão) */
@@ -319,46 +328,47 @@ button:active, .widget:active { transform: scale(0.98); opacity: 0.85; }
 /* Cartão marinho do dia: a resposta na primeira tela, sem rolar. */
 .hero-card {
   background: var(--superficie-marinho); color: var(--texto-sobre-marinho);
-  border-top: 3px solid var(--dourado-detalhe);
-  border-radius: 16px; padding: 16px; margin-bottom: 14px;
-  box-shadow: var(--sombra-cartao);
+  border-top: 4px solid var(--acento-do-app); /* faixa Laranja Vendas: nunca pinta valor */
+  border-radius: 24px; padding: 28px 22px 24px; margin-bottom: 16px;
+  box-shadow: none;
 }
-.hero-question { font-size: 13px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: var(--texto-sobre-marinho-suave); }
-.hero-result { font-size: 38px; font-weight: 800; line-height: 1.15; margin: 4px 0; color: var(--papel-fundo); }
+.hero-question { font-size: 15px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: var(--texto-sobre-marinho); }
+.hero-result { font-size: clamp(44px, 13vw, 56px); font-weight: 850; line-height: 1.08; margin: 8px 0; color: #FFF8EC; overflow-wrap: anywhere; }
 .hero-result.mpos { color: var(--saldo-positivo-sobre-marinho); }
 .hero-result.mneg { color: var(--valor-negativo-sobre-marinho); }
 .hero-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .semaforo {
   display: inline-flex; align-items: center; gap: 7px;
-  font-size: 14px; font-weight: 700; padding: 5px 12px;
+  font-size: 15px; font-weight: 700; min-height: 44px; padding: 8px 14px;
   border-radius: 999px; border: 1px solid var(--linha-sobre-marinho);
 }
 .semaforo-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--dourado-detalhe); flex: none; }
 .semaforo.paga .semaforo-dot { background: var(--saldo-positivo-sobre-marinho); }
 .semaforo.nao-paga .semaforo-dot { background: var(--valor-negativo-sobre-marinho); }
-.hero-pct { font-size: 14px; font-weight: 700; color: var(--texto-sobre-marinho); }
-.hero-detail { font-size: 13px; line-height: 1.45; color: var(--texto-sobre-marinho-suave); margin: 10px 0 0; }
+.hero-pct { font-size: 16px; font-weight: 700; color: var(--texto-sobre-marinho); }
+.hero-detail { font-size: 15px; line-height: 1.5; color: var(--texto-sobre-marinho-suave); margin: 10px 0 0; }
 .hero-link {
   margin-top: 12px; background: transparent; color: var(--texto-sobre-marinho);
-  border: 1px solid var(--linha-sobre-marinho); font-size: 13.5px; font-weight: 700;
-  padding: 9px 14px; border-radius: 999px;
+  border: 1px solid var(--linha-sobre-marinho); font-size: 15px; font-weight: 700;
+  min-height: 52px; padding: 12px 18px; border-radius: 999px;
 }
 /* 4 janelinhas: toca, abre, resolve, volta. */
 .janelinhas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
 .janelinha {
   background: var(--papel-cartao); border: 1px solid var(--linha-divisoria);
-  border-radius: 16px; padding: 14px; text-align: left;
-  display: flex; flex-direction: column; gap: 2px; min-height: 96px;
-  box-shadow: var(--sombra-cartao); color: var(--texto-principal);
+  border-radius: 18px; padding: 16px; text-align: left;
+  display: flex; flex-direction: column; gap: 3px; min-height: 104px;
+  box-shadow: none; color: var(--texto-principal);
 }
-.janelinha .j-icon { font-size: 22px; }
-.janelinha .j-label { font-size: 16px; font-weight: 800; }
-.janelinha .j-sub { font-size: 12.5px; color: var(--texto-secundario); line-height: 1.35; }
+.janelinha .j-icon { font-size: 26px; color: var(--acento-do-app); }
+.janelinha .j-label { font-size: 17px; font-weight: 800; }
+.janelinha .j-sub { font-size: 13.5px; color: var(--texto-secundario); line-height: 1.4; }
+.janelinha:active { background: rgba(214, 84, 10, 0.12); }
 .janelinha[aria-expanded="true"] { border-color: var(--acento-do-app); outline: 2px solid var(--acento-selecao); }
 .home-panel { animation: fadeUp var(--movimento-padrao) var(--curva-movimento); }
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .panel-head .sectitle { margin: 4px 2px 8px; }
-.panel-close { flex: none; font-size: 13.5px; font-weight: 700; padding: 8px 13px; border-radius: 999px; min-height: 44px; }
+.panel-close { flex: none; font-size: 15px; font-weight: 700; padding: 10px 16px; border-radius: 999px; min-height: 52px; }
 /* Ficha de campanha: uma por vez, navega pra próxima. */
 .ficha-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0 10px; }
 .ficha-nav button { font-weight: 700; font-size: 14px; padding: 10px 14px; border-radius: 999px; min-height: var(--toque-minimo); }
@@ -367,7 +377,7 @@ button:active, .widget:active { transform: scale(0.98); opacity: 0.85; }
 /* Botão ＋ fixo acima das abas, no polegar (só Início). */
 .fab-wrap {
   position: fixed; right: 16px; z-index: 11;
-  bottom: calc(76px + env(safe-area-inset-bottom));
+  bottom: calc(84px + env(safe-area-inset-bottom));
   display: flex; flex-direction: column; align-items: flex-end; gap: 10px;
 }
 .fab-plus {
@@ -382,12 +392,12 @@ button:active, .widget:active { transform: scale(0.98); opacity: 0.85; }
   display: flex; flex-direction: column; gap: 4px; min-width: 220px;
   animation: fadeUp var(--movimento-rapido) var(--curva-movimento);
 }
-.fab-menu button { text-align: left; font-size: 15.5px; font-weight: 700; padding: 12px; border: none; background: transparent; }
+.fab-menu button { text-align: left; font-size: 16.5px; font-weight: 700; min-height: 56px; padding: 14px; border: none; background: transparent; }
 .fab-menu button:active { background: var(--papel-suave); }
 /* Confirmação simples do registro (sem casino: sem streak/confete). */
 .toast {
   position: fixed; left: 16px; right: 88px; z-index: 11;
-  bottom: calc(84px + env(safe-area-inset-bottom));
+  bottom: calc(92px + env(safe-area-inset-bottom));
   background: var(--superficie-marinho); color: var(--texto-sobre-marinho);
   border-radius: 12px; padding: 12px 14px; font-size: 14px; font-weight: 700;
   box-shadow: var(--sombra-cartao); animation: fadeUp var(--movimento-padrao) var(--curva-movimento);
@@ -415,7 +425,7 @@ button:active, .widget:active { transform: scale(0.98); opacity: 0.85; }
 .decisao .decisao-nota { font-size: 12.5px; line-height: 1.45; color: var(--texto-secundario); margin: 8px 0 0; }
 .decisao-botoes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
 .decisao-botoes button {
-  min-height: 54px; font-size: 16px; font-weight: 800; border-radius: 12px;
+  min-height: 58px; font-size: 17px; font-weight: 800; border-radius: 12px;
 }
 .decisao-feita {
   background: var(--papel-suave); border: 1px solid var(--linha-divisoria);
@@ -436,8 +446,8 @@ button:active, .widget:active { transform: scale(0.98); opacity: 0.85; }
    segunda página. A versão fica no fim p/ conferir a atualização. */
 .app-footer {
   background: var(--superficie-marinho); color: var(--texto-sobre-marinho);
-  border-top: 3px solid var(--dourado-detalhe);
-  border-radius: 16px; padding: 20px 16px 14px; margin-top: 22px;
+  border-top: 4px solid var(--acento-do-app);
+  border-radius: 20px; padding: 22px 18px 16px; margin-top: 22px;
   text-align: center; box-shadow: var(--sombra-cartao);
 }
 .footer-spark { font-size: 26px; line-height: 1; color: var(--acento-do-app-sobre-marinho); }

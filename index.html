@@ -9,19 +9,19 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Salro Vendas">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="manifest" href="/salro-vendas/manifest.webmanifest?v=1.5.7">
-<link rel="icon" href="/salro-vendas/icon.svg?v=1.5.7" type="image/svg+xml">
-<link rel="icon" href="/salro-vendas/icon-192.png?v=1.5.7" type="image/png" sizes="192x192">
-<link rel="apple-touch-icon" href="/salro-vendas/icon-180.png?v=1.5.7" sizes="180x180">
-<link rel="stylesheet" href="styles.css">
+<link rel="manifest" href="/salro-vendas/manifest.webmanifest?v=1.5.8">
+<link rel="icon" href="/salro-vendas/icon.svg?v=1.5.8" type="image/svg+xml">
+<link rel="icon" href="/salro-vendas/icon-192.png?v=1.5.8" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/salro-vendas/icon-180.png?v=1.5.8" sizes="180x180">
+<link rel="stylesheet" href="styles.css?v=1.5.8">
 <script src="gate.js"></script>
-<script>/* Tela de Inicio/offline (v1.5.7): o shell registra o SW no escopo absoluto; falha nunca trava o app. */
+<script>/* Tela de Inicio/offline (v1.5.8 OJO): o shell registra o SW no escopo absoluto; falha nunca trava o app. */
 if('serviceWorker' in navigator){var _prod=location.hostname==='regesmassao.github.io';navigator.serviceWorker.register(_prod?'/salro-vendas/sw.js':'sw.js',_prod?{scope:'/salro-vendas/'}:undefined).catch(function(){/* sem SW abre igual, so sem copia offline */});}</script>
 <!-- salro-olho-valores:inicio -->
 <script>try{if(localStorage.getItem('salro-valores-ocultos')==='1')document.documentElement.classList.add('salro-ocultando-inicio')}catch(e){/* armazenamento do aparelho indisponível: segue sem travar a tela */}</script>
 <style>
 html.salro-ocultando-inicio body{opacity:0}
-.salro-eye-btn{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:8px 11px;border-radius:999px;border:1px solid rgba(127,127,127,.5);background:rgba(255,255,255,.94);color:var(--texto-principal,#091835);font:inherit;font-size:13px;font-weight:700;line-height:1;cursor:pointer;flex:none}
+.salro-eye-btn{display:inline-flex;align-items:center;gap:6px;min-height:48px;padding:10px 13px;border-radius:999px;border:1px solid rgba(127,127,127,.5);background:rgba(255,255,255,.94);color:var(--texto-principal,#091835);font:inherit;font-size:14px;font-weight:700;line-height:1;cursor:pointer;flex:none}
 .salro-eye-btn svg{width:20px;height:20px;flex:none}
 .salro-eye-btn:focus-visible{outline:3px solid var(--dourado-detalhe,#CD9264);outline-offset:2px}
 header.topbar,header.top,.hub-title-row,header>div{flex-wrap:wrap;row-gap:8px}
@@ -35,7 +35,7 @@ body.salro-valores-ocultos img:not(header img){filter:blur(12px)}
 <noscript><style>html.salro-ocultando-inicio body{opacity:1}</style></noscript>
 <!-- salro-olho-valores:fim-head -->
 <style>
-/* Chave secreta da nuvem (v1.5.5): campo mascarado + olho rotulado ao lado */
+/* Chave secreta da nuvem (v1.5.5, olho 48px no OJO v1.5.8): campo mascarado + olho rotulado ao lado */
 .secret-field{display:flex;gap:8px;align-items:stretch}
 .secret-field input{flex:1 1 auto;min-width:0}
 .secret-eye{flex:none}
@@ -55,7 +55,7 @@ body.salro-valores-ocultos img:not(header img){filter:blur(12px)}
        do painel completo — nada se perdeu. -->
   <section id="view-home" class="view">
     <div class="hero-card" id="heroDia">
-      <div class="hero-question">O negócio se paga hoje?</div>
+      <div class="hero-question">O negócio se paga hoje? · lucro do dia</div>
       <div class="hero-result" id="heroResultado">R$ 0,00</div>
       <div class="hero-row">
         <span class="semaforo" id="heroSemaforo"><span class="semaforo-dot" aria-hidden="true"></span><span id="heroSemaforoTxt">Sem movimento hoje</span></span>
