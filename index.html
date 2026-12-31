@@ -9,11 +9,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Salro Vendas">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="manifest" href="/salro-vendas/manifest.webmanifest?v=1.5.12">
-<link rel="icon" href="/salro-vendas/icon.svg?v=1.5.12" type="image/svg+xml">
-<link rel="icon" href="/salro-vendas/icon-192.png?v=1.5.12" type="image/png" sizes="192x192">
-<link rel="apple-touch-icon" href="/salro-vendas/icon-180.png?v=1.5.12" sizes="180x180">
-<link rel="stylesheet" href="styles.css?v=1.5.12">
+<link rel="manifest" href="/salro-vendas/manifest.webmanifest?v=1.5.13">
+<link rel="icon" href="/salro-vendas/icon.svg?v=1.5.13" type="image/svg+xml">
+<link rel="icon" href="/salro-vendas/icon-192.png?v=1.5.13" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/salro-vendas/icon-180.png?v=1.5.13" sizes="180x180">
+<link rel="stylesheet" href="styles.css?v=1.5.13">
 <script src="gate.js"></script>
 <script>/* Tela de Inicio/offline (v1.5.10): o shell registra o SW no escopo absoluto; falha nunca trava o app. */
 if('serviceWorker' in navigator){var _prod=location.hostname==='regesmassao.github.io';navigator.serviceWorker.register(_prod?'/salro-vendas/sw.js':'sw.js',_prod?{scope:'/salro-vendas/'}:undefined).catch(function(){/* sem SW abre igual, so sem copia offline */});}</script>
@@ -29,7 +29,7 @@ body.salro-valores-ocultos input:not([type="checkbox"]):not([type="radio"]):not(
 body.salro-valores-ocultos textarea,body.salro-valores-ocultos select{-webkit-text-security:disc;text-security:disc;filter:blur(5px)}
 body.salro-valores-ocultos :is(canvas:not(#qrCanvas),.bars,.barTrack,.catbar-track,.alloc-track,.meta-track,.prov-chart,.mc-bars,.propbar,.barra,progress,meter){filter:blur(7px)}
 body.salro-valores-ocultos svg[role="img"]:not(#hubSvg){filter:blur(7px)}
-body.salro-valores-ocultos img:not(header img){filter:blur(12px)}
+body.salro-valores-ocultos img:not(header img):not(.footer-isotipo){filter:blur(12px)}
 @media (prefers-reduced-motion:no-preference){.salro-eye-btn{transition:transform .15s ease}.salro-eye-btn:active{transform:scale(.97)}}
 </style>
 <noscript><style>html.salro-ocultando-inicio body{opacity:1}</style></noscript>
@@ -178,7 +178,7 @@ body.salro-valores-ocultos img:not(header img){filter:blur(12px)}
       <div class="card"><div id="lastSales"></div></div>
     </div>
     <footer class="app-footer">
-      <img class="footer-isotipo" src="icon-192.png" alt="" width="56" height="56" aria-hidden="true">
+      <img class="footer-isotipo" src="icon-192.png" alt="" width="60" height="60" aria-hidden="true">
       <p class="footer-line">Valorizando cada momento.</p>
       <p class="footer-next">Próximo passo: confira a ficha de cada campanha — uma por vez, nunca somadas.</p>
       <div class="footer-links">
@@ -188,7 +188,7 @@ body.salro-valores-ocultos img:not(header img){filter:blur(12px)}
         <a class="footer-support" href="https://www.instagram.com/regesmassao" target="_blank" rel="noopener">💬 Suporte no Instagram @regesmassao</a>
       </div>
       <p class="footer-trust">Seus números ficam neste aparelho. A nuvem (☁️) só entra se você ligar em Ajustes.</p>
-      <div class="app-version">Vendas · versão 1.5.12</div>
+      <div class="app-version">Vendas · versão 1.5.13</div>
     </footer>
   </section>
 
@@ -551,7 +551,7 @@ body.salro-valores-ocultos img:not(header img){filter:blur(12px)}
       </div>
     </div>
     <footer class="app-footer">
-      <img class="footer-isotipo" src="icon-192.png" alt="" width="56" height="56" aria-hidden="true">
+      <img class="footer-isotipo" src="icon-192.png" alt="" width="60" height="60" aria-hidden="true">
       <p class="footer-line">Valorizando cada momento.</p>
       <p class="footer-next">Próximo passo: confira a ficha de cada campanha — uma por vez, nunca somadas.</p>
       <div class="footer-links">
@@ -561,7 +561,7 @@ body.salro-valores-ocultos img:not(header img){filter:blur(12px)}
         <a class="footer-support" href="https://www.instagram.com/regesmassao" target="_blank" rel="noopener">💬 Suporte no Instagram @regesmassao</a>
       </div>
       <p class="footer-trust">Seus números ficam neste aparelho. A nuvem (☁️) só entra se você ligar em Ajustes.</p>
-      <div class="app-version">Vendas · versão 1.5.12</div>
+      <div class="app-version">Vendas · versão 1.5.13</div>
     </footer>
   </section>
 </main>
