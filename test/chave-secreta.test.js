@@ -1,5 +1,5 @@
 'use strict';
-/* Guarda v1.5.6: a chave secreta da nuvem (Ajustes -> Nuvem) nunca aparece
+/* Guarda v1.5.7: a chave secreta da nuvem (Ajustes -> Nuvem) nunca aparece
    escrita na tela. Rodar: node --test test/chave-secreta.test.js */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -28,17 +28,18 @@ test('olho mostrar/ocultar rotulado e acessivel ao lado do campo', () => {
   assert.match(index, /<label for="driveKey">Chave secreta<\/label>/);
 });
 
-test('script do olho alterna so o type: nunca le nem registra o valor', () => {
+test('olho alterna so o type; valor so e lido no toque de copiar', () => {
   const ini = index.indexOf('olho mostrar/ocultar.');
   assert.ok(ini > 0, 'script da chave secreta existe');
   const trecho = index.slice(ini, index.indexOf('</script>', ini));
   assert.match(trecho, /input\.type=shown\?'text':'password'/);
-  assert.doesNotMatch(trecho, /\.value/);
+  const olho = trecho.slice(0, trecho.indexOf('Copiar acesso'));
+  assert.doesNotMatch(olho, /\.value/);
   assert.doesNotMatch(trecho, /console\./);
   assert.match(trecho, /visibilitychange/);
 });
 
 test('cache do shell na versao nova e sem app.js pago no repo (F-001)', () => {
-  assert.match(sw, /salro-vendas-v1-5-6/);
+  assert.match(sw, /salro-vendas-v1-5-7/);
   assert.equal(fs.existsSync(path.join(raiz, 'app.js')), false);
 });

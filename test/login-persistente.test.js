@@ -25,19 +25,19 @@ test('manifest absoluto: id/start_url/scope/icones em /salro-vendas/', () => {
   assert.equal(man.id, '/salro-vendas/');
   assert.equal(man.start_url, '/salro-vendas/');
   assert.equal(man.scope, '/salro-vendas/');
-  for (const ic of man.icons) assert.match(ic.src, /^\/salro-vendas\/icon[-\w.]*\?v=1\.5\.6$/);
+  for (const ic of man.icons) assert.match(ic.src, /^\/salro-vendas\/icon[-\w.]*\?v=1\.5\.7$/);
   const html = ler('index.html');
-  assert.match(html, /href="\/salro-vendas\/manifest\.webmanifest\?v=1\.5\.6"/);
-  assert.match(html, /href="\/salro-vendas\/icon-180\.png\?v=1\.5\.6"/);
+  assert.match(html, /href="\/salro-vendas\/manifest\.webmanifest\?v=1\.5\.7"/);
+  assert.match(html, /href="\/salro-vendas\/icon-180\.png\?v=1\.5\.7"/);
   assert.match(html, /apple-mobile-web-app-title" content="Salro Vendas"/);
 });
 
-test('SW registrado pelo shell no escopo absoluto; cache v1-5-6; F-001', () => {
+test('SW registrado pelo shell no escopo absoluto; cache v1-5-7; F-001', () => {
   const html = ler('index.html');
   assert.match(html, /serviceWorker\.register\(_prod\?'\/salro-vendas\/sw\.js'/);
   assert.match(html, /scope:'\/salro-vendas\/'/);
   const sw = ler('sw.js');
-  assert.match(sw, /salro-vendas-v1-5-6/);
+  assert.match(sw, /salro-vendas-v1-5-7/);
   assert.match(sw, /'\/salro-vendas\/index\.html'/);
   assert.doesNotMatch(sw, /'\.\//);
   assert.equal(fs.existsSync(path.join(raiz, 'app.js')), false);
