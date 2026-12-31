@@ -1,7 +1,7 @@
 'use strict';
-/* Guarda v1.5.8 (issue #12): botao Copiar acesso em Ajustes -> Nuvem.
-   Copia link + chave (ou so um) sem mostrar a chave, sem console e com
-   aviso de que inclui a chave secreta. Rodar:
+/* Guarda v1.5.9: quadradinhos copiar/colar ao lado de CADA campo da
+   nuvem (link e chave), sem botao gigante. Copia/cola so aquele campo,
+   chave mascarada+olho, aviso de senha, sem console. Rodar:
    node --test test/copiar-acesso.test.js */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -13,37 +13,55 @@ const index = fs.readFileSync(path.join(raiz, 'index.html'), 'utf8');
 const sw = fs.readFileSync(path.join(raiz, 'sw.js'), 'utf8');
 const manifest = fs.readFileSync(path.join(raiz, 'manifest.webmanifest'), 'utf8');
 
-test('botoes copiar acesso/link/chave com aviso claro', () => {
-  assert.match(index, /<button id="driveCopyAccess"[^>]*>📋 Copiar acesso \(link \+ chave\)<\/button>/);
-  assert.match(index, /<button id="driveCopyUrl"[^>]*>Copiar só o link<\/button>/);
-  assert.match(index, /<button id="driveCopyKey"[^>]*>Copiar só a chave<\/button>/);
-  assert.match(index, /incluem a <strong>chave secreta<\/strong>: trate como senha/);
-  assert.match(index, /Cole só na <strong>sua Central<\/strong>/);
+test('quadradinhos pequenos rotulados por campo; sem botao gigante', () => {
+  for (const [id, label, word] of [
+    ['driveUrlCopy', 'Copiar o link do script', 'Copiar'],
+    ['driveUrlPaste', 'Colar no link do script', 'Colar'],
+    ['driveKeyCopy', 'Copiar a chave secreta', 'Copiar'],
+    ['driveKeyPaste', 'Colar na chave secreta', 'Colar'],
+  ]) {
+    const m = index.match(new RegExp(`<button id="${id}"[^>]*>[\\s\\S]*?</button>`));
+    assert.ok(m, id);
+    assert.match(m[0], /class="mini-copy"/);
+    assert.match(m[0], new RegExp(`aria-label="${label}"`));
+    assert.match(m[0], new RegExp(`title="${label}"`));
+    assert.match(m[0], new RegExp(`<span>${word}</span>`));
+    assert.doesNotMatch(m[0], /class="[^"]*\bbig\b/);
+  }
+  /* icone de copiar = dois quadradinhos sobrepostos */
+  assert.match(index, /<rect x="9" y="9" width="11" height="11" rx="2"\/>/);
+  assert.doesNotMatch(index, /driveCopyAccess|driveCopyUrl|driveCopyKey/);
+  assert.doesNotMatch(index, /Copiar acesso|Copiar só o link|Copiar só a chave/);
+  assert.match(index, /\.mini-copy\{[^}]*width:44px/);
+  assert.match(index, /Copiar a <strong>chave secreta<\/strong> é copiar uma senha/);
   assert.match(index, /id="driveCopyStatus" aria-live="polite"/);
-  const m = index.match(/<input id="driveKey"[^>]*>/);
-  assert.match(m[0], /type="password"/);
+  const key = index.match(/<input id="driveKey"[^>]*>/);
+  assert.match(key[0], /type="password"/);
+  assert.match(index, /id="driveKeyToggle"[^>]*aria-label="Mostrar a chave secreta"/);
 });
 
 test('cache/manifest na versao nova, absoluto, sem app.js (F-001)', () => {
-  assert.match(sw, /salro-vendas-v1-5-8/);
-  assert.match(manifest, /\/salro-vendas\/icon-192\.png\?v=1\.5\.8/);
+  assert.match(sw, /salro-vendas-v1-5-9/);
+  assert.match(manifest, /\/salro-vendas\/icon-192\.png\?v=1\.5\.9/);
   assert.match(manifest, /"start_url": "\/salro-vendas\/"/);
   assert.equal(fs.existsSync(path.join(raiz, 'app.js')), false);
   assert.doesNotMatch(index, /console\./);
 });
 
-function montarDom(clipboardOk) {
+function montarDom(clip) {
   const els = {};
   function el(id) {
     return els[id] || (els[id] = {
       id, value: '', type: id === 'driveKey' ? 'password' : 'text',
       textContent: '', innerHTML: '', style: {}, listeners: {},
       setAttribute() {}, addEventListener(ev, fn) { this.listeners[ev] = fn; },
-      select() {}, setSelectionRange() {},
+      select() {}, setSelectionRange() {}, focus() { this.focused = true; },
+      dispatchEvent() { return true; },
     });
   }
   ['driveKey', 'driveKeyToggle', 'driveSave', 'driveUrl',
-   'driveCopyAccess', 'driveCopyUrl', 'driveCopyKey', 'driveCopyStatus'].forEach(el);
+   'driveUrlCopy', 'driveUrlPaste', 'driveKeyCopy', 'driveKeyPaste',
+   'driveCopyStatus'].forEach(el);
   const copiado = [];
   const sandbox = {
     document: {
@@ -54,56 +72,77 @@ function montarDom(clipboardOk) {
       execCommand: () => true,
       hidden: false,
     },
-    navigator: clipboardOk
-      ? { clipboard: { writeText: (t) => { copiado.push(t); return Promise.resolve(); } } }
+    navigator: clip === 'ok'
+      ? { clipboard: {
+          writeText: (t) => { copiado.push(t); return Promise.resolve(); },
+          readText: () => Promise.resolve(clip === 'ok' ? sandbox._colar : ''),
+        } }
       : {},
+    Event: class { constructor(type) { this.type = type; } },
     console: { log() { throw new Error('console proibido'); } },
+    _colar: '',
   };
   const ini = index.lastIndexOf('<script>');
   const codigo = index.slice(ini + '<script>'.length, index.indexOf('</script>', ini));
   vm.runInNewContext(codigo, sandbox);
-  return { els, copiado };
+  return { els, copiado, sandbox };
 }
+const tick = () => new Promise((r) => setImmediate(r));
 
-test('copiar acesso copia link + chave e re-mascara, sem mostrar', async () => {
-  const { els, copiado } = montarDom(true);
+test('copiar copia SO aquele campo e re-mascara, sem mostrar', async () => {
+  const { els, copiado } = montarDom('ok');
   els.driveUrl.value = 'https://script.google.com/macros/s/EXEMPLO/exec';
   els.driveKey.value = 'chave-ficticia-de-teste';
-  els.driveKey.type = 'text'; /* estava mostrando: copiar esconde de novo */
-  els.driveCopyAccess.listeners.click();
-  await new Promise((r) => setImmediate(r));
-  assert.deepEqual(copiado, [
-    'Link do script: https://script.google.com/macros/s/EXEMPLO/exec\n' +
-    'Chave secreta: chave-ficticia-de-teste',
-  ]);
+  els.driveKey.type = 'text';
+  els.driveKeyCopy.listeners.click();
+  await tick();
+  assert.deepEqual(copiado, ['chave-ficticia-de-teste']);
   assert.equal(els.driveKey.type, 'password');
-  assert.match(els.driveCopyStatus.textContent, /Acesso copiado/);
+  assert.match(els.driveCopyStatus.textContent, /Chave copiada/);
+  assert.match(els.driveCopyStatus.textContent, /Trate como senha/);
   assert.doesNotMatch(els.driveCopyStatus.textContent, /chave-ficticia/);
-});
-
-test('copiar so a chave / so o link (campos separados da Central)', async () => {
-  const { els, copiado } = montarDom(true);
-  els.driveUrl.value = 'https://script.google.com/macros/s/EXEMPLO/exec';
-  els.driveKey.value = 'chave-ficticia-de-teste';
-  els.driveCopyKey.listeners.click();
-  els.driveCopyUrl.listeners.click();
-  await new Promise((r) => setImmediate(r));
+  els.driveUrlCopy.listeners.click();
+  await tick();
   assert.deepEqual(copiado, [
     'chave-ficticia-de-teste',
     'https://script.google.com/macros/s/EXEMPLO/exec',
   ]);
 });
 
-test('sem link/chave nao copia nada e avisa; fallback sem clipboard', async () => {
-  const vazio = montarDom(true);
-  vazio.els.driveCopyAccess.listeners.click();
-  await new Promise((r) => setImmediate(r));
-  assert.deepEqual(vazio.copiado, []);
-  assert.match(vazio.els.driveCopyStatus.textContent, /Falta o link ou a chave/);
+test('colar cola SO naquele campo, re-mascara e pede Salvar', async () => {
+  const { els, sandbox } = montarDom('ok');
+  els.driveUrl.value = 'link-antigo';
+  sandbox._colar = '  chave-colada-ficticia  ';
+  els.driveKey.type = 'text';
+  els.driveKeyPaste.listeners.click();
+  await tick();
+  assert.equal(els.driveKey.value, 'chave-colada-ficticia');
+  assert.equal(els.driveUrl.value, 'link-antigo');
+  assert.equal(els.driveKey.type, 'password');
+  assert.match(els.driveCopyStatus.textContent, /Colado só no campo da chave/);
+  assert.match(els.driveCopyStatus.textContent, /Salvar link e chave/);
+  assert.doesNotMatch(els.driveCopyStatus.textContent, /chave-colada/);
+  sandbox._colar = 'https://script.google.com/macros/s/NOVO/exec';
+  els.driveUrlPaste.listeners.click();
+  await tick();
+  assert.equal(els.driveUrl.value, 'https://script.google.com/macros/s/NOVO/exec');
+  assert.equal(els.driveKey.value, 'chave-colada-ficticia');
+});
 
-  const semClip = montarDom(false);
+test('vazio nao copia; sem clipboard: fallback copia e colar orienta', async () => {
+  const vazio = montarDom('ok');
+  vazio.els.driveUrlCopy.listeners.click();
+  await tick();
+  assert.deepEqual(vazio.copiado, []);
+  assert.match(vazio.els.driveCopyStatus.textContent, /Falta o link/);
+
+  const semClip = montarDom('sem');
   semClip.els.driveKey.value = 'chave-ficticia-de-teste';
-  semClip.els.driveCopyKey.listeners.click();
-  await new Promise((r) => setImmediate(r));
+  semClip.els.driveKeyCopy.listeners.click();
+  await tick();
   assert.match(semClip.els.driveCopyStatus.textContent, /Chave copiada/);
+  semClip.els.driveKeyPaste.listeners.click();
+  await tick();
+  assert.match(semClip.els.driveCopyStatus.textContent, /segure dentro do campo da chave/);
+  assert.equal(semClip.els.driveKey.focused, true);
 });

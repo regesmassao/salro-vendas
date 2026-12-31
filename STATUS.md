@@ -1,6 +1,31 @@
 # STATUS — Salro Vendas (ler primeiro; evita reler tudo; nunca bloqueia publicar)
 
-Atualizado: 2026-12-31, v1.5.8 padrão OJO (shell, issue #16, autorizado
+Atualizado: 2026-12-31, v1.5.9 quadradinhos copiar/colar por campo
+(shell, issue #17, autorizado pelo Reges): head reconfirmado antes —
+OJO v1.5.8 (issue #16) já publicado (main 956de4f, gh-pages bfd29db,
+blobs locais conferidos iguais nas duas branches, sem app.js), então
+os quadradinhos reaplicados POR CIMA do OJO como v1.5.9 (a branch
+quadradinhos-copiar-colar-v158 ficou sem arquivos, push negado na
+época; reaplicação a partir do diff local testado 15/15). Botões
+gigantes da v1.5.7 (Copiar acesso / Copiar só o link / Copiar só a
+chave) SAÍRAM: cada campo de Ajustes → Nuvem (link do script e chave
+secreta) tem dois quadradinhos pequenos (44px, ícone + rótulo
+Copiar/Colar, aria-label/title por campo) ao lado dele — copiar copia
+SÓ aquele campo, colar cola SÓ naquele campo (clipboard read/write +
+fallback; colar sem permissão orienta tocar e segurar > Colar) e pede
+o Salvar de sempre. Chave segue type=password + olho Mostrar/Ocultar,
+copiar/colar re-mascara, aviso de que copiar a chave é copiar uma
+senha, valor só no toque explícito, nunca mostrado nem registrado
+(sem console). OJO v1.5.8 preservado (hero/atalhos/abas/styles
+intactos), login memorizado, olho ocultar valores, dados/sync
+intactos, F-001 intacto (sem app.js público, código pago no Worker),
+rodapé segue a versão do Worker. Cache salro-vendas-v1-5-9, manifest
+absoluto /salro-vendas/ ?v=1.5.9, styles.css?v=1.5.9,
+manual-vendas-v1.5.9.md, teste test/copiar-acesso.test.js reescrito
+(quadradinhos) + pins 1.5.9 em chave-secreta/login-persistente/
+ojo-v158. Publicação main+gh-pages e rollback: ver seção v1.5.9 no
+fim. Histórico v1.5.8 abaixo.
+Atualizado antes: 2026-12-31, v1.5.8 padrão OJO (shell, issue #16, autorizado
 pelo Reges): etapa 1 — STATUS/manual lidos via conector GitHub em pasta
 nova (`vendas-ojo-fresh-20261231`, main d0c5bc8 v1.5.7; cópia local
 antiga NÃO usada). Etapa 2 — OJO aplicado só no shell (styles/index/
