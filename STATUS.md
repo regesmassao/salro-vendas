@@ -1,6 +1,6 @@
 # STATUS — Salro Vendas (ler primeiro; evita reler tudo; nunca bloqueia publicar)
 
-Atualizado: 2026-12-31, v1.5.12 rodapé padronizado (suporte + versão legível, sobre a v1.5.11 isotipo oficial do rodapé, PR #23, main a786560, gh-pages 977c693); anterior v1.5.10 papel #FFFCF5; antes v1.5.9 quadradinhos
+Atualizado: 2026-12-31, v1.5.13 isotipo no meio do rodapé (padrão do Manual, sobre v1.5.12 main 25e1a3e); anterior v1.5.12 rodapé padronizado suporte + versão; antes v1.5.11 isotipo oficial; v1.5.10 papel #FFFCF5; v1.5.9 quadradinhos
 (shell, issue #17, autorizado pelo Reges): head reconfirmado antes —
 OJO v1.5.8 (issue #16) já publicado (main 956de4f, gh-pages bfd29db,
 blobs locais conferidos iguais nas duas branches, sem app.js), então
@@ -284,3 +284,19 @@ Histórico v1.5.4 abaixo (ícone escuro, issue #7 fechada).
   `vendas-rodape-antes-depois-2026-12-31/` (goal files).
 - Rollback v1.5.12: reverter o merge (volta v1.5.11, main a786560 /
   gh-pages 977c693); dados locais e chave salva não são tocados.
+
+## v1.5.13 (2026-12-31) — isotipo no meio do rodapé (padrão do Manual)
+- Auditoria sobre v1.5.12 (main 25e1a3e): dois rodapés já tinham
+  isotipo oficial sozinho centrado, frase só no rodapé e suporte
+  Instagram já publicado. Lacunas fechadas: versão 13.5px -> 15px
+  centrada (≥14, estática no shell, CSS vale se o Worker reescrever
+  logado), isotipo 56 -> 60px centrado, suporte centrado 52px
+  explícito e olho "Ocultar valores" não borra mais o isotipo.
+- Cache salro-vendas-v1-5-13, manifest/styles ?v=1.5.13, manual
+  v1.5.13, spec-rodape-centro-v1.5.13.md, pins 1.5.13 nos testes.
+  Papel #FFFCF5/marinho #091835, sem bege/creme, palavra interna
+  proibida fora da tela. F-001 intacto: sem app.js público, código
+  pago segue no Worker; dados/login/chave/preço intactos
+  (gate.js/loader.js intocados).
+- Rollback v1.5.13: reverter o merge (volta v1.5.12, main 25e1a3e)
+  e republicar gh-pages anterior; dados locais não são tocados.
