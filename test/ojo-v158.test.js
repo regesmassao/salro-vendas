@@ -52,7 +52,7 @@ test('Inicio curto: 4 atalhos 104px + paineis toque-abre preservados', () => {
 
 test('zero funcao removida: abas, nuvem, backup, fab e olho intactos', () => {
   for (const id of ['tab-home', 'tab-vendas', 'tab-anuncios', 'tab-despesas', 'tab-ajustes',
-    'driveUrl', 'driveKey', 'driveKeyToggle', 'driveCopyAccess', 'driveCopyUrl', 'driveCopyKey',
+    'driveUrl', 'driveKey', 'driveKeyToggle', 'driveUrlCopy', 'driveUrlPaste', 'driveKeyCopy', 'driveKeyPaste',
     'driveUp', 'driveDown', 'btnExport', 'btnImport', 'btnExportExcel', 'fabPlus', 'syncPill']) {
     assert.match(html, new RegExp('id="' + id + '"'), id);
   }
@@ -60,13 +60,13 @@ test('zero funcao removida: abas, nuvem, backup, fab e olho intactos', () => {
   assert.match(html, /salro-valores-ocultos/);
 });
 
-test('versao 1.5.8: cache, manifest absoluto, F-001 sem app.js', () => {
-  assert.match(ler('sw.js'), /salro-vendas-v1-5-8/);
+test('versao 1.5.9: cache, manifest absoluto, F-001 sem app.js', () => {
+  assert.match(ler('sw.js'), /salro-vendas-v1-5-9/);
   const man = JSON.parse(ler('manifest.webmanifest'));
   assert.equal(man.id, '/salro-vendas/');
   assert.equal(man.scope, '/salro-vendas/');
-  for (const ic of man.icons) assert.match(ic.src, /^\/salro-vendas\/icon[-\w.]*\?v=1\.5\.8$/);
-  assert.match(html, /styles\.css\?v=1\.5\.8/);
+  for (const ic of man.icons) assert.match(ic.src, /^\/salro-vendas\/icon[-\w.]*\?v=1\.5\.9$/);
+  assert.match(html, /styles\.css\?v=1\.5\.9/);
   assert.equal(fs.existsSync(path.join(raiz, 'app.js')), false);
   assert.doesNotMatch(html + css, /console\./);
 });
