@@ -133,3 +133,20 @@ Histórico v1.5.4 abaixo (ícone escuro, issue #7 fechada).
 - Rollback v1.5.6: voltar main 7ed4ad7 / gh-pages 6e0b05f (pré-v1.5.6, shell
   v1.5.5, cache salro-vendas-v1-5-5); dados locais e chave salva no
   aparelho não são tocados.
+
+## Publicado v1.5.7 (2026-12-31)
+- main merge c217a2c (PR #14, issue #12), gh-pages 701480c (mesmos 8
+  arquivos). Testes 12/12 (copiar-acesso 5, chave-secreta 4,
+  login-persistente 3), node --check sw.js, manifest JSON ok.
+- Ao vivo 2026-12-31 (com ?v=1.5.7 p/ furar cache do crawler):
+  index novo com aviso do copiar acesso, sw.js cache
+  salro-vendas-v1-5-7, manifest absoluto /salro-vendas/ ?v=1.5.7.
+  F-001 intacto: sem app.js público, código pago segue no Worker;
+  dados/sync/login/chave salva intactos.
+- Falta Reges conferir no iPhone: fechar e reabrir o app, Ajustes ->
+  Nuvem -> Copiar só o link -> Central Conexões Ponte do Vendas;
+  voltar, Copiar só a chave -> Chave secreta do Vendas; ou Copiar
+  acesso (link + chave) e guardar no Senhas.
+- Rollback v1.5.7: voltar main 577086a / gh-pages ae7cc57 (shell
+  v1.5.6, cache salro-vendas-v1-5-6); dados locais e chave salva no
+  aparelho não são tocados.
