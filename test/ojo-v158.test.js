@@ -60,13 +60,13 @@ test('zero funcao removida: abas, nuvem, backup, fab e olho intactos', () => {
   assert.match(html, /salro-valores-ocultos/);
 });
 
-test('versao 1.5.11: cache, manifest absoluto, F-001 sem app.js', () => {
-  assert.match(ler('sw.js'), /salro-vendas-v1-5-11/);
+test('versao 1.5.12: cache, manifest absoluto, F-001 sem app.js', () => {
+  assert.match(ler('sw.js'), /salro-vendas-v1-5-12/);
   const man = JSON.parse(ler('manifest.webmanifest'));
   assert.equal(man.id, '/salro-vendas/');
   assert.equal(man.scope, '/salro-vendas/');
-  for (const ic of man.icons) assert.match(ic.src, /^\/salro-vendas\/icon[-\w.]*\?v=1\.5\.11$/);
-  assert.match(html, /styles\.css\?v=1\.5\.11/);
+  for (const ic of man.icons) assert.match(ic.src, /^\/salro-vendas\/icon[-\w.]*\?v=1\.5\.12$/);
+  assert.match(html, /styles\.css\?v=1\.5\.12/);
   assert.equal(fs.existsSync(path.join(raiz, 'app.js')), false);
   assert.doesNotMatch(html + css, /console\./);
 });
