@@ -1,4 +1,4 @@
-/* Isotipo oficial do rodapé (v1.5.12, 2026-12-31): os rodapés
+/* Isotipo oficial do rodapé (v1.5.13, 2026-12-31): os rodapés
    mostravam só a faísca genérica; agora usam icon-192.png, o isotipo
    S-árvore oficial (faísca laranja #D6540A), sozinho. F-001 intacto:
    sem app.js público. */
@@ -22,10 +22,10 @@ test('icon-192.png é o isotipo oficial aprovado (hash)', () => {
   assert.equal(sha, 'aca682811c65b0af5d8e4253696c8a04e332d8098ba80f50d73e0c057beeefc2');
 });
 
-test('versão 1.5.12: cache, manifest, manual, status; F-001 sem app.js', () => {
-  assert.match(read('sw.js'), /salro-vendas-v1-5-12/);
-  assert.match(read('manifest.webmanifest'), /icon-192\.png\?v=1\.5\.12/);
-  assert.match(read('manual-vendas-v1.5.12.md'), /isotipo oficial/);
-  assert.match(read('STATUS.md'), /v1\.5\.12/);
+test('versão 1.5.13: cache, manifest, manual, status; F-001 sem app.js', () => {
+  assert.match(read('sw.js'), /salro-vendas-v1-5-13/);
+  assert.match(read('manifest.webmanifest'), /icon-192\.png\?v=1\.5\.13/);
+  assert.match(read('manual-vendas-v1.5.13.md'), /isotipo oficial/);
+  assert.match(read('STATUS.md'), /v1\.5\.13/);
   assert.equal(fs.existsSync(__dirname + '/../app.js'), false, 'sem app.js público');
 });
