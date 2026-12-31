@@ -66,3 +66,6 @@ o app ao vivo ainda é o shell v1.5.3 (gh-pages 0005075). Issue #7.
 - Reges confere o ícone no iPhone (apagar e readicionar o atalho se o
   ícone antigo persistir; dados intactos — conferir as vendas ao abrir).
 - Ícones antigos IMG_6786/87/88.png ficam no repo até limpeza aprovada.
+
+## Publicado v1.5.4 (2026-12-31)
+- gh-pages PNGs 730045f, shell 6d84f65; ao vivo cache salro-vendas-v1-5-4, manifest/theme #090E1C, apple-touch icon-180, SHA-256 PNGs conferidos, F-001 intacto (sem app.js público). Issue #7 fechada. Falta Reges conferir ícone no iPhone (remover só atalho e readicionar se persistir; dados intactos).
