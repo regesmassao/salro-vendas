@@ -9,13 +9,13 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Salro Vendas">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="manifest" href="/salro-vendas/manifest.webmanifest?v=1.5.9">
-<link rel="icon" href="/salro-vendas/icon.svg?v=1.5.9" type="image/svg+xml">
-<link rel="icon" href="/salro-vendas/icon-192.png?v=1.5.9" type="image/png" sizes="192x192">
-<link rel="apple-touch-icon" href="/salro-vendas/icon-180.png?v=1.5.9" sizes="180x180">
-<link rel="stylesheet" href="styles.css?v=1.5.9">
+<link rel="manifest" href="/salro-vendas/manifest.webmanifest?v=1.5.10">
+<link rel="icon" href="/salro-vendas/icon.svg?v=1.5.10" type="image/svg+xml">
+<link rel="icon" href="/salro-vendas/icon-192.png?v=1.5.10" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/salro-vendas/icon-180.png?v=1.5.10" sizes="180x180">
+<link rel="stylesheet" href="styles.css?v=1.5.10">
 <script src="gate.js"></script>
-<script>/* Tela de Inicio/offline (v1.5.9): o shell registra o SW no escopo absoluto; falha nunca trava o app. */
+<script>/* Tela de Inicio/offline (v1.5.10): o shell registra o SW no escopo absoluto; falha nunca trava o app. */
 if('serviceWorker' in navigator){var _prod=location.hostname==='regesmassao.github.io';navigator.serviceWorker.register(_prod?'/salro-vendas/sw.js':'sw.js',_prod?{scope:'/salro-vendas/'}:undefined).catch(function(){/* sem SW abre igual, so sem copia offline */});}</script>
 <!-- salro-olho-valores:inicio -->
 <script>try{if(localStorage.getItem('salro-valores-ocultos')==='1')document.documentElement.classList.add('salro-ocultando-inicio')}catch(e){/* armazenamento do aparelho indisponível: segue sem travar a tela */}</script>
@@ -39,13 +39,13 @@ body.salro-valores-ocultos img:not(header img){filter:blur(12px)}
 .secret-field{display:flex;gap:6px;align-items:stretch}
 .secret-field input{flex:1 1 auto;min-width:0}
 .secret-eye{flex:none}
-/* Quadradinhos copiar/colar (v1.5.9, regra do Reges 2026-12-31): dois
+/* Quadradinhos copiar/colar (v1.5.10, regra do Reges 2026-12-31): dois
    botoes pequenos ao lado de CADA campo; nada de botao gigante escrito. */
 .copy-field{display:flex;gap:6px;align-items:stretch}
 .copy-field input{flex:1 1 auto;min-width:0}
 .mini-copy{flex:none;width:44px;min-height:44px;padding:4px 2px;border-radius:10px;border:1px solid rgba(127,127,127,.5);background:rgba(255,255,255,.94);color:var(--texto-principal,#091835);font:inherit;font-size:10px;font-weight:700;line-height:1.1;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 .mini-copy svg{width:17px;height:17px;flex:none}
-.mini-copy:active{background:#FBE5BF}
+.mini-copy:active{background:#FFFCF5}
 .mini-copy:focus-visible{outline:3px solid var(--dourado-detalhe,#CD9264);outline-offset:2px}
 @media (prefers-reduced-motion:no-preference){.mini-copy{transition:transform .15s ease,background .15s ease}.mini-copy:active{transform:scale(.96)}}
 </style>
@@ -707,7 +707,7 @@ document.addEventListener('visibilitychange',function(){if(document.hidden)setSh
 var save=document.getElementById('driveSave');
 if(save)save.addEventListener('click',function(){setShown(false);});
 paint(false);
-/* Quadradinhos copiar/colar (v1.5.9): cada campo tem o seu copiar e o
+/* Quadradinhos copiar/colar (v1.5.10): cada campo tem o seu copiar e o
    seu colar, bem pequenos ao lado dele; os botoes gigantes da v1.5.7
    sairam. O valor so e lido no toque explicito, vai direto para a area
    de transferencia e NUNCA e mostrado nem registrado. Colar escreve so

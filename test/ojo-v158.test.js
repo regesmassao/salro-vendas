@@ -1,6 +1,6 @@
 'use strict';
 /* OJO v1.5.8 (2026-12-31, issue #16): hero benefício gigante, papel
-   #FFF8EC, marinho + Laranja #D6540A (nunca pinta valor), fonte/toque
+   #FFFCF5, marinho + Laranja #D6540A (nunca pinta valor), fonte/toque
    maiores, Início curto (atalhos 104px + painéis toque-abre), zero
    função removida. Rodar: node --test test/ojo-v158.test.js */
 const test = require('node:test');
@@ -13,7 +13,7 @@ const css = ler('styles.css');
 const html = ler('index.html');
 
 test('hero gigante: lucro clamp 44-56px/850, faixa laranja 4px, papel', () => {
-  assert.match(css, /--papel-fundo: #FFF8EC/);
+  assert.match(css, /--papel-fundo: #FFFCF5/);
   assert.match(css, /--acento-do-app: #D6540A/);
   assert.match(css, /\.hero-card \{[^}]*border-top: 4px solid var\(--acento-do-app\)/);
   assert.match(css, /\.hero-result \{ font-size: clamp\(44px, 13vw, 56px\); font-weight: 850/);
@@ -60,13 +60,13 @@ test('zero funcao removida: abas, nuvem, backup, fab e olho intactos', () => {
   assert.match(html, /salro-valores-ocultos/);
 });
 
-test('versao 1.5.9: cache, manifest absoluto, F-001 sem app.js', () => {
-  assert.match(ler('sw.js'), /salro-vendas-v1-5-9/);
+test('versao 1.5.10: cache, manifest absoluto, F-001 sem app.js', () => {
+  assert.match(ler('sw.js'), /salro-vendas-v1-5-10/);
   const man = JSON.parse(ler('manifest.webmanifest'));
   assert.equal(man.id, '/salro-vendas/');
   assert.equal(man.scope, '/salro-vendas/');
-  for (const ic of man.icons) assert.match(ic.src, /^\/salro-vendas\/icon[-\w.]*\?v=1\.5\.9$/);
-  assert.match(html, /styles\.css\?v=1\.5\.9/);
+  for (const ic of man.icons) assert.match(ic.src, /^\/salro-vendas\/icon[-\w.]*\?v=1\.5\.10$/);
+  assert.match(html, /styles\.css\?v=1\.5\.10/);
   assert.equal(fs.existsSync(path.join(raiz, 'app.js')), false);
   assert.doesNotMatch(html + css, /console\./);
 });
