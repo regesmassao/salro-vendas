@@ -3,19 +3,19 @@
    Worker (/codigo/vendas) e fica só no cache local do loader. Este SW
    NUNCA cacheia resposta de /codigo/ nem qualquer cross-origin: só GET
    same-origin entra no cache. */
-const CACHE = 'salro-vendas-v1-5-5'; /* chave secreta mascarada com olho (2026-12-31) */
+const CACHE = 'salro-vendas-v1-5-6'; /* login memorizado + manifest absoluto (2026-12-31) */
 const SHELL = [
-  './',
-  './index.html',
-  './loader.js',
-  './gate.js',
-  './styles.css',
-  './manifest.webmanifest',
-  './icon.svg',
-  './icon-180.png',
-  './icon-192.png',
-  './icon-512.png',
-  './icon-512-maskable.png'
+  '/salro-vendas/',
+  '/salro-vendas/index.html',
+  '/salro-vendas/loader.js',
+  '/salro-vendas/gate.js',
+  '/salro-vendas/styles.css',
+  '/salro-vendas/manifest.webmanifest',
+  '/salro-vendas/icon.svg',
+  '/salro-vendas/icon-180.png',
+  '/salro-vendas/icon-192.png',
+  '/salro-vendas/icon-512.png',
+  '/salro-vendas/icon-512-maskable.png'
 ];
 
 self.addEventListener('install', (event) => {
@@ -46,6 +46,6 @@ self.addEventListener('fetch', (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(req).then((hit) => hit || caches.match('./index.html')))
+      .catch(() => caches.match(req).then((hit) => hit || caches.match('/salro-vendas/index.html')))
   );
 });

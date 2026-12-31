@@ -1,5 +1,5 @@
 'use strict';
-/* Guarda v1.5.5: a chave secreta da nuvem (Ajustes -> Nuvem) nunca aparece
+/* Guarda v1.5.6: a chave secreta da nuvem (Ajustes -> Nuvem) nunca aparece
    escrita na tela. Rodar: node --test test/chave-secreta.test.js */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -39,6 +39,6 @@ test('script do olho alterna so o type: nunca le nem registra o valor', () => {
 });
 
 test('cache do shell na versao nova e sem app.js pago no repo (F-001)', () => {
-  assert.match(sw, /salro-vendas-v1-5-5/);
+  assert.match(sw, /salro-vendas-v1-5-6/);
   assert.equal(fs.existsSync(path.join(raiz, 'app.js')), false);
 });

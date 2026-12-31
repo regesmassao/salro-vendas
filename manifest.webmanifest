@@ -6,27 +6,28 @@
   {
    "purpose": "any",
    "sizes": "192x192",
-   "src": "icon-192.png",
+   "src": "/salro-vendas/icon-192.png?v=1.5.6",
    "type": "image/png"
   },
   {
    "purpose": "any",
    "sizes": "512x512",
-   "src": "icon-512.png",
+   "src": "/salro-vendas/icon-512.png?v=1.5.6",
    "type": "image/png"
   },
   {
    "purpose": "maskable",
    "sizes": "512x512",
-   "src": "icon-512-maskable.png",
+   "src": "/salro-vendas/icon-512-maskable.png?v=1.5.6",
    "type": "image/png"
   }
  ],
  "lang": "pt-BR",
  "name": "Salro Vendas",
  "orientation": "portrait",
- "scope": "./",
+ "scope": "/salro-vendas/",
  "short_name": "Vendas",
- "start_url": "./index.html",
- "theme_color": "#090E1C"
+ "start_url": "/salro-vendas/",
+ "theme_color": "#090E1C",
+ "id": "/salro-vendas/"
 }
