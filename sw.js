@@ -3,7 +3,7 @@
    Worker (/codigo/vendas) e fica só no cache local do loader. Este SW
    NUNCA cacheia resposta de /codigo/ nem qualquer cross-origin: só GET
    same-origin entra no cache. */
-const CACHE = 'salro-vendas-v1-5-7'; /* copiar acesso da nuvem (2026-12-31) */
+const CACHE = 'salro-vendas-v1-5-8'; /* OJO v1.5.8: hero gigante + Início curto (2026-12-31) */
 const SHELL = [
   '/salro-vendas/',
   '/salro-vendas/index.html',
