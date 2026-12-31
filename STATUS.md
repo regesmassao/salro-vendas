@@ -29,6 +29,27 @@ Atualizado: 2026-12-31, v1.5.4 ícone escuro papel claro (branch/PR draft).
   antes de mergear. NÃO publicar referências sem os PNGs no lugar
   (o `cache.addAll` do SW falharia e quebraria o offline).
 
+## Rota sem browser avaliada (2026-12-31) — NÃO publicar, manter draft
+- Variante simulada localmente: favicon/apple-touch/manifest apontando
+  para `icon.svg` (PNG 192 embutido em base64, bytes idênticos ao
+  icon-192, SHA-256 conferido) e SW cacheando só arquivos existentes.
+  Código passa (manifest JSON ok, `node --check sw.js` ok, sem 404 no
+  `cache.addAll`), mas o iOS não é certo: `apple-touch-icon` em SVG é
+  ignorado (Apple espera PNG 180 real; SVG na tela inicial só via
+  manifest a partir do Safari 26) e, presente, pode bloquear o
+  fallback do manifest; data-URI PNG no apple-touch/manifest também
+  não é confiável no iOS anterior ao 26. Publicar assim passaria no
+  iPhone novo e quebraria em silêncio (monograma/screenshot) para
+  comprador com iOS antigo. Idem SW sintetizando PNG (a busca do
+  apple-touch pelo iOS não passa garantida pelo SW) e PNG cross-origin
+  pelo Worker F-001 (incerto + mexe no código pago). Sem build na
+  gh-pages estática, não há rota texto→PNG real como no Vite das
+  outras apps.
+- Única rota certa: subir os 4 PNGs pelo site do GitHub (browser) na
+  branch `feat/icone-escuro-v154` E na `gh-pages`, conferir
+  bytes/SHA-256 contra `tools/icone-escuro-v154/SHA256SUMS`, remover
+  `tools/icone-escuro-v154`, merge na main e mesmo shell na gh-pages.
+
 ## Falta
 - Publicar: PNGs conferidos → merge na main → mesmo conteúdo na
   gh-pages → Reges confere o ícone no iPhone (apagar e readicionar o
