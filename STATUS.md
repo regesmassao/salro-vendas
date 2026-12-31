@@ -1,6 +1,6 @@
 # STATUS — Salro Vendas (ler primeiro; evita reler tudo; nunca bloqueia publicar)
 
-Atualizado: 2026-12-31, v1.5.10 papel quase branco quente #FFFCF5 (sem bege/creme); anterior v1.5.9 quadradinhos
+Atualizado: 2026-12-31, v1.5.11 isotipo oficial do rodapé; anterior v1.5.10 papel #FFFCF5; antes v1.5.9 quadradinhos
 (shell, issue #17, autorizado pelo Reges): head reconfirmado antes —
 OJO v1.5.8 (issue #16) já publicado (main 956de4f, gh-pages bfd29db,
 blobs locais conferidos iguais nas duas branches, sem app.js), então
@@ -249,3 +249,16 @@ Histórico v1.5.4 abaixo (ícone escuro, issue #7 fechada).
 
 ## v1.5.10 (2026-12-31)
 - Papel #FFFCF5 no shell/styles, bege/creme removidos, sem grade. Só cor/versão; dado/login/chave e código atrás do Worker intactos. Publicar main + gh-pages.
+
+## v1.5.11 (2026-12-31)
+- Auditoria do isotipo do rodapé: os dois rodapés (Início e Ajustes)
+  mostravam só a faísca genérica ✦, sem o isotipo. Correção no shell:
+  `icon-192.png`, isotipo oficial S-árvore (faísca laranja #D6540A),
+  sozinho, quadrado arredondado 56px sobre o marinho, frase embaixo.
+- Cache salro-vendas-v1-5-11, manifest/styles ?v=1.5.11, manual
+  v1.5.11, teste test/isotipo-rodape.test.js (hash do icon-192).
+  F-001 intacto: sem app.js público, código pago segue no servidor;
+  rodapé de versão segue a versão de lá. Dado/login/chave/preço
+  intactos.
+- Rollback: reverter o merge da v1.5.11 na main e republicar o
+  gh-pages anterior (v1.5.10); nenhum dado local é tocado.

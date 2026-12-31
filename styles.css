@@ -450,7 +450,7 @@ button:active, .widget:active { transform: scale(0.98); opacity: 0.85; }
   border-radius: 20px; padding: 22px 18px 16px; margin-top: 22px;
   text-align: center; box-shadow: var(--sombra-cartao);
 }
-.footer-spark { font-size: 26px; line-height: 1; color: var(--acento-do-app-sobre-marinho); }
+.footer-isotipo { width: 56px; height: 56px; border-radius: 14px; display: block; margin: 0 auto; }
 .footer-line { font-size: 16px; font-weight: 800; margin: 8px 0 0; }
 .footer-next { font-size: 13px; line-height: 1.5; color: var(--texto-sobre-marinho-suave); margin: 8px 0 0; }
 .footer-links { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 14px; }
