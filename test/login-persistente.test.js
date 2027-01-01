@@ -37,7 +37,7 @@ test('SW registrado pelo shell no escopo absoluto; cache v1-5-13; F-001', () => 
   assert.match(html, /serviceWorker\.register\(_prod\?'\/salro-vendas\/sw\.js'/);
   assert.match(html, /scope:'\/salro-vendas\/'/);
   const sw = ler('sw.js');
-  assert.match(sw, /salro-vendas-v1-5-13/);
+  assert.match(sw, /salro-vendas-v1-5-14/);
   assert.match(sw, /'\/salro-vendas\/index\.html'/);
   assert.doesNotMatch(sw, /'\.\//);
   assert.equal(fs.existsSync(path.join(raiz, 'app.js')), false);

@@ -9,11 +9,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Salro Vendas">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="manifest" href="/salro-vendas/manifest.webmanifest?v=1.5.13">
-<link rel="icon" href="/salro-vendas/icon.svg?v=1.5.13" type="image/svg+xml">
-<link rel="icon" href="/salro-vendas/icon-192.png?v=1.5.13" type="image/png" sizes="192x192">
-<link rel="apple-touch-icon" href="/salro-vendas/icon-180.png?v=1.5.13" sizes="180x180">
-<link rel="stylesheet" href="styles.css?v=1.5.13">
+<link rel="manifest" href="/salro-vendas/manifest.webmanifest?v=1.5.14">
+<link rel="icon" href="/salro-vendas/icon.svg?v=1.5.14" type="image/svg+xml">
+<link rel="icon" href="/salro-vendas/icon-192.png?v=1.5.14" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/salro-vendas/icon-180.png?v=1.5.14" sizes="180x180">
+<link rel="stylesheet" href="styles.css?v=1.5.14">
 <script src="gate.js"></script>
 <script>/* Tela de Inicio/offline (v1.5.10): o shell registra o SW no escopo absoluto; falha nunca trava o app. */
 if('serviceWorker' in navigator){var _prod=location.hostname==='regesmassao.github.io';navigator.serviceWorker.register(_prod?'/salro-vendas/sw.js':'sw.js',_prod?{scope:'/salro-vendas/'}:undefined).catch(function(){/* sem SW abre igual, so sem copia offline */});}</script>
@@ -188,7 +188,7 @@ body.salro-valores-ocultos img:not(header img):not(.footer-isotipo){filter:blur(
         <a class="footer-support" href="https://www.instagram.com/regesmassao" target="_blank" rel="noopener">💬 Suporte no Instagram @regesmassao</a>
       </div>
       <p class="footer-trust">Seus números ficam neste aparelho. A nuvem (☁️) só entra se você ligar em Ajustes.</p>
-      <div class="app-version">Vendas · versão 1.5.13</div>
+      <div class="app-version">Vendas · versão 1.5.14</div>
     </footer>
   </section>
 
@@ -561,7 +561,7 @@ body.salro-valores-ocultos img:not(header img):not(.footer-isotipo){filter:blur(
         <a class="footer-support" href="https://www.instagram.com/regesmassao" target="_blank" rel="noopener">💬 Suporte no Instagram @regesmassao</a>
       </div>
       <p class="footer-trust">Seus números ficam neste aparelho. A nuvem (☁️) só entra se você ligar em Ajustes.</p>
-      <div class="app-version">Vendas · versão 1.5.13</div>
+      <div class="app-version">Vendas · versão 1.5.14</div>
     </footer>
   </section>
 </main>
@@ -763,5 +763,6 @@ wire('driveKeyCopy',function(){copyField(input,'Falta a chave secreta acima. Col
 wire('driveKeyPaste',function(){pasteField(input,'✅ Colado só no campo da chave (continua escondida). Toque em Salvar link e chave para guardar.','Toque e segure dentro do campo da chave e toque em Colar. Depois toque em Salvar link e chave.');});
 })();
 </script>
+<script src="aviso-atualizacao.js" defer></script>
 </body>
 </html>

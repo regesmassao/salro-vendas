@@ -1,5 +1,5 @@
 'use strict';
-/* Guarda v1.5.13: quadradinhos copiar/colar ao lado de CADA campo da
+/* Guarda v1.5.14: quadradinhos copiar/colar ao lado de CADA campo da
    nuvem (link e chave), sem botao gigante. Copia/cola so aquele campo,
    chave mascarada+olho, aviso de senha, sem console. Rodar:
    node --test test/copiar-acesso.test.js */
@@ -41,7 +41,7 @@ test('quadradinhos pequenos rotulados por campo; sem botao gigante', () => {
 });
 
 test('cache/manifest na versao nova, absoluto, sem app.js (F-001)', () => {
-  assert.match(sw, /salro-vendas-v1-5-13/);
+  assert.match(sw, /salro-vendas-v1-5-14/);
   assert.match(manifest, /\/salro-vendas\/icon-192\.png\?v=1\.5\.13/);
   assert.match(manifest, /"start_url": "\/salro-vendas\/"/);
   assert.equal(fs.existsSync(path.join(raiz, 'app.js')), false);
