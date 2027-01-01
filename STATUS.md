@@ -1,6 +1,6 @@
 # STATUS — Salro Vendas (ler primeiro; evita reler tudo; nunca bloqueia publicar)
 
-Atualizado: 2026-12-31, v1.5.13 isotipo no meio do rodapé (padrão do Manual, sobre v1.5.12 main 25e1a3e); anterior v1.5.12 rodapé padronizado suporte + versão; antes v1.5.11 isotipo oficial; v1.5.10 papel #FFFCF5; v1.5.9 quadradinhos
+Atualizado: 2027-01-01, v1.5.14 aviso opcional de atualização (sobre v1.5.13); antes v1.5.13 isotipo no meio do rodapé (padrão do Manual, sobre v1.5.12 main 25e1a3e); anterior v1.5.12 rodapé padronizado suporte + versão; antes v1.5.11 isotipo oficial; v1.5.10 papel #FFFCF5; v1.5.9 quadradinhos
 (shell, issue #17, autorizado pelo Reges): head reconfirmado antes —
 OJO v1.5.8 (issue #16) já publicado (main 956de4f, gh-pages bfd29db,
 blobs locais conferidos iguais nas duas branches, sem app.js), então
@@ -300,3 +300,32 @@ Histórico v1.5.4 abaixo (ícone escuro, issue #7 fechada).
   (gate.js/loader.js intocados).
 - Rollback v1.5.13: reverter o merge (volta v1.5.12, main 25e1a3e)
   e republicar gh-pages anterior; dados locais não são tocados.
+
+## Feito v1.5.14 (2027-01-01) — aviso opcional de atualização
+- Pedido do Reges: avisar quem usa versão anterior que há atualização,
+  se quiser, sem forçar. Novos `aviso-atualizacao.js` (autossuficiente,
+  versão atual + produto) e `versao.json` (versão + novidade) na raiz.
+- Ao abrir, ao voltar para o app (visibilitychange) e a cada 30 min,
+  busca `./versao.json` sem cache (no-store + query de tempo); remota
+  maior mostra banner fixo no topo (papel #FFFCF5, marinho #091835,
+  acento #D6540A só detalhe, botões ≥52px): "Tem uma versão nova
+  do Vendas", dados continuam salvos neste aparelho, você
+  decide. "Atualizar agora" recarrega com `?atualizado=<versão>`;
+  "Agora não" esconde por 3 dias para aquela versão (localStorage
+  `salro-aviso-atualizacao-vendas`); versão mais nova avisa de novo.
+  Nunca apaga/migra dados, nunca força, sem console.log, rede falhou =
+  silêncio, role=status/aria.
+- index.html carrega o aviso com defer; sw.js inclui o aviso no SHELL
+  (cache `salro-vendas-v1-5-14`) e nunca cacheia `versao.json` (guarda
+  explícita no fetch). Bump completo: versão/package onde existe,
+  manual v1.5.14, pins de teste, este STATUS — mesma entrega.
+- Limite honesto: versões antigas sem este código não mostram o banner
+  desta vez (rede-primeiro traz a nova ao abrir com internet); daqui
+  em diante toda versão futura avisa.
+- Via API/texto sobre a main, sem executar nem copiar clone local;
+  teste próprio `test/aviso-atualizacao.test.js` em sandbox sobre os
+  arquivos buscados da API. Dados/login/chave intactos.
+- Falta: Reges conferir no iPhone; Figma Biblioteca Visual (parent);
+  site Atualizações é de outro agente.
+- Rollback: reverter o merge da v1.5.14 na main (volta v1.5.13)
+  e republicar o gh-pages anterior; nenhum dado local é tocado.
