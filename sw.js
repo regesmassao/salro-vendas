@@ -3,12 +3,13 @@
    Worker (/codigo/vendas) e fica só no cache local do loader. Este SW
    NUNCA cacheia resposta de /codigo/ nem qualquer cross-origin: só GET
    same-origin entra no cache. */
-const CACHE = 'salro-vendas-v1-5-13'; /* isotipo oficial do rodapé (2026-12-31) */ /* quadradinhos copiar/colar por campo sobre OJO v1.5.8 (2026-12-31) */
+const CACHE = 'salro-vendas-v1-5-14'; /* isotipo oficial do rodapé (2026-12-31) */ /* quadradinhos copiar/colar por campo sobre OJO v1.5.8 (2026-12-31) */
 const SHELL = [
   '/salro-vendas/',
   '/salro-vendas/index.html',
   '/salro-vendas/loader.js',
   '/salro-vendas/gate.js',
+  '/salro-vendas/aviso-atualizacao.js',
   '/salro-vendas/styles.css',
   '/salro-vendas/manifest.webmanifest',
   '/salro-vendas/icon.svg',
@@ -36,6 +37,8 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   /* Cross-origin (API/código pago): rede direto, sem tocar no cache. */
+  /* versao.json nunca entra no cache: é ele que avisa da versão nova. */
+  if (new URL(req.url).pathname.endsWith('/versao.json')) return;
   if (new URL(req.url).origin !== self.location.origin) return;
   event.respondWith(
     fetch(req)

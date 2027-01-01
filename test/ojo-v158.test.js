@@ -60,8 +60,8 @@ test('zero funcao removida: abas, nuvem, backup, fab e olho intactos', () => {
   assert.match(html, /salro-valores-ocultos/);
 });
 
-test('versao 1.5.13: cache, manifest absoluto, F-001 sem app.js', () => {
-  assert.match(ler('sw.js'), /salro-vendas-v1-5-13/);
+test('versao 1.5.14: cache, manifest absoluto, F-001 sem app.js', () => {
+  assert.match(ler('sw.js'), /salro-vendas-v1-5-14/);
   const man = JSON.parse(ler('manifest.webmanifest'));
   assert.equal(man.id, '/salro-vendas/');
   assert.equal(man.scope, '/salro-vendas/');

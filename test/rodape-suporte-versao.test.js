@@ -1,4 +1,4 @@
-/* Rodapé padronizado (v1.5.13, 2026-12-31): isotipo oficial sozinho
+/* Rodapé padronizado (v1.5.14, 2026-12-31): isotipo oficial sozinho
    (v1.5.11), frase só no rodapé, suporte no canal já publicado no
    site (Instagram @regesmassao, nenhum contato novo) e versão
    legível no shell, sem depender do código do Worker. F-001
@@ -29,11 +29,11 @@ test('versão legível e link com cara de botão do rodapé', () => {
   assert.match(css, /\.footer-support \{ min-height: 52px; \}/);
 });
 
-test('versão 1.5.13: cache, manifest, manual, status; F-001 sem app.js', () => {
-  assert.match(read('sw.js'), /salro-vendas-v1-5-13/);
+test('versão 1.5.14: cache, manifest, manual, status; F-001 sem app.js', () => {
+  assert.match(read('sw.js'), /salro-vendas-v1-5-14/);
   assert.match(read('manifest.webmanifest'), /icon-192\.png\?v=1\.5\.13/);
   assert.match(read('index.html'), /styles\.css\?v=1\.5\.13/);
-  assert.match(read('manual-vendas-v1.5.13.md'), /Suporte no Instagram/);
+  assert.match(read('manual-vendas-v1.5.14.md'), /Suporte no Instagram/);
   assert.match(read('STATUS.md'), /v1\.5\.13/);
   assert.equal(fs.existsSync(__dirname + '/../app.js'), false, 'sem app.js público');
 });
